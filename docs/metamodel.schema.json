@@ -1,0 +1,393 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Flow metamodel",
+  "description": "A metamodel file, as Flow exports and imports it (1.15, 1.16). Items refer to each other by name. See docs/metamodel-format.md for the rules this schema cannot express, such as every name a file refers to being defined in it.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "number",
+      "const": 1,
+      "description": "The version of this format"
+    },
+    "root": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/definitions/name"
+        },
+        "pluralName": {
+          "$ref": "#/definitions/name"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 5000,
+          "default": ""
+        },
+        "attributes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/attribute"
+          },
+          "default": []
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/status"
+          },
+          "default": []
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "The root type, which every type inherits from (1.23). Relationship types may name it at either end"
+    },
+    "objectTypes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/definitions/name"
+          },
+          "pluralName": {
+            "$ref": "#/definitions/name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000,
+            "default": ""
+          },
+          "icon": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "default": "box"
+          },
+          "colour": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "default": "#3366cc"
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "rectangle",
+              "rounded",
+              "circle",
+              "diamond",
+              "hexagon",
+              "cylinder"
+            ],
+            "default": "rounded"
+          },
+          "parent": {
+            "$ref": "#/definitions/name",
+            "description": "The type it is a subtype of. Left out, it inherits only from the root"
+          },
+          "hotkey": {
+            "type": "string",
+            "pattern": "^[a-z0-9]$",
+            "description": "The key that creates one of its objects on the canvas"
+          },
+          "connector": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "$ref": "#/definitions/name"
+              },
+              "consumer": {
+                "$ref": "#/definitions/name"
+              }
+            },
+            "required": [
+              "provider",
+              "consumer"
+            ],
+            "additionalProperties": false,
+            "description": "Draws its objects as lines (1.20). Each end names a relationship type in the file with this type, or a parent, at one end"
+          },
+          "carriesChange": {
+            "type": "boolean",
+            "description": "Its objects are initiatives (1.22). Needs a Live workspace"
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/attribute"
+            },
+            "default": []
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/status"
+            },
+            "default": []
+          },
+          "excludes": {
+            "type": "object",
+            "properties": {
+              "attributes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/name"
+                },
+                "default": []
+              },
+              "relationshipTypes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/name"
+                },
+                "default": []
+              }
+            },
+            "additionalProperties": false,
+            "description": "The root's attributes and relationship types it switches off, by name (1.24)"
+          }
+        },
+        "required": [
+          "name",
+          "pluralName"
+        ],
+        "additionalProperties": false
+      },
+      "default": [],
+      "description": "Object types, each with a name no other type in the file shares"
+    },
+    "relationshipTypes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/definitions/name"
+          },
+          "inverseName": {
+            "$ref": "#/definitions/name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000,
+            "default": ""
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The object type, or the root, at the source end"
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The object type, or the root, at the target end"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "directed",
+              "bidirectional"
+            ],
+            "default": "directed"
+          },
+          "cardinality": {
+            "type": "string",
+            "enum": [
+              "one_to_one",
+              "one_to_many",
+              "many_to_one",
+              "many_to_many"
+            ],
+            "default": "many_to_many"
+          },
+          "lineStyle": {
+            "type": "string",
+            "enum": [
+              "solid",
+              "dashed",
+              "dotted"
+            ],
+            "default": "solid"
+          },
+          "containment": {
+            "type": "boolean",
+            "description": "Whether one object can sit inside another through it (1.7). Left out, it is on unless the root is at an end"
+          },
+          "dataModel": {
+            "type": "boolean",
+            "default": false,
+            "description": "Its relationships carry a cardinality at each end (1.19)"
+          },
+          "bundle": {
+            "type": "boolean",
+            "default": false,
+            "description": "Draws several of its lines between the same two cards as one"
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/attribute"
+            },
+            "default": []
+          }
+        },
+        "required": [
+          "name",
+          "inverseName",
+          "source",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "default": [],
+      "description": "Relationship types, each named uniquely for its pair of types"
+    },
+    "diagramTypes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/definitions/name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000,
+            "default": ""
+          },
+          "renderer": {
+            "type": "string",
+            "enum": [
+              "graph",
+              "matrix",
+              "catalogue"
+            ],
+            "default": "graph"
+          },
+          "defaultLayout": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "layered",
+              "grid"
+            ],
+            "default": "manual"
+          },
+          "showLegend": {
+            "type": "boolean",
+            "default": true
+          },
+          "objectTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/name"
+            },
+            "default": [],
+            "description": "The object types its diagrams may show"
+          },
+          "relationshipTypes": {
+            "description": "No longer used, and ignored"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "default": [],
+      "description": "Diagram types (viewpoints)"
+    }
+  },
+  "required": [
+    "schemaVersion"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "attribute": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "long_text",
+            "number",
+            "date",
+            "boolean",
+            "single_select",
+            "multi_select",
+            "url",
+            "user",
+            "reference"
+          ]
+        },
+        "required": {
+          "type": "boolean",
+          "default": false
+        },
+        "unique": {
+          "type": "boolean",
+          "default": false
+        },
+        "defaultValue": {},
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "maxItems": 500,
+          "default": []
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$",
+          "description": "The key its values are stored under. Made from the name when left out"
+        },
+        "targetType": {
+          "$ref": "#/definitions/name",
+          "description": "For a reference attribute, the object type it refers to"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "An attribute. Select attributes need options; unique ones cannot have a default"
+    },
+    "status": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/definitions/name"
+        },
+        "colour": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#808080"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "A status, in the order the file lists them"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "realm": "company",
+  "displayName": "Company (development)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "clients": [
+    {
+      "clientId": "flow-ea",
+      "name": "Flow",
+      "description": "Stands in for the app a company registers in its own identity provider, such as Entra ID, so that signing in through a company (15.15) can be developed and tested without one. Development and test stacks only.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "company-dev",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8180/realms/flow-ea/broker/company/endpoint",
+        "http://localhost:18180/realms/flow-ea/broker/company/endpoint"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "sam",
+      "email": "sam@company.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Sam",
+      "lastName": "Staff",
+      "credentials": [{ "type": "password", "value": "sam-dev", "temporary": false }]
+    }
+  ]
+}

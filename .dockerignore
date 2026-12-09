@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+docs
+docker-compose*.yml
+.env
+backups
+e2e
+.test-stack-backups
+.rehearsal-backups

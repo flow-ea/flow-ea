@@ -1,0 +1,18 @@
+# Only what `npm run dev` needs beyond the embedded database: sign-in. Nothing here persists.
+name: flow-ea-dev
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: dev-mem
+      KC_HOSTNAME: http://localhost:8180
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-dev
+    volumes:
+      - ./infra/keycloak/flow-ea-realm.json:/opt/keycloak/data/import/flow-ea-realm.json:ro
+      - ./infra/keycloak/company-realm.json:/opt/keycloak/data/import/company-realm.json:ro
+      - ./infra/keycloak/themes/flow-ea:/opt/keycloak/themes/flow-ea:ro
+    ports:
+      - "127.0.0.1:8180:8080"

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+*.log
+e2e/.results/
+backups/
+.test-stack-backups/
+.rehearsal-backups/
+.docker/
+
+.claude/worktrees/

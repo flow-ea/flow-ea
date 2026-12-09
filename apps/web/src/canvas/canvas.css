@@ -1,0 +1,202 @@
+.canvas-root { position: fixed; inset: 0; background: var(--canvas); }
+.canvas-root .react-flow { --xy-background-color: var(--canvas); }
+
+/* Every control floats above the canvas and takes no layout space from it (17.1, 17.2). */
+.overlay { position: fixed; z-index: 10; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 18px rgb(0 0 0 / 0.14); }
+/* A moved panel sets --panel-room to the height it has left before the window edge (17.20). */
+.overlay[data-dragging] { z-index: 11; box-shadow: 0 8px 28px rgb(0 0 0 / 0.24); }
+.floating-panel { display: flex; flex-direction: column; overflow: hidden; }
+.floating-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 2px 12px 10px; }
+.overlay .panel-grip { flex: none; justify-content: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: grab; touch-action: none; }
+.overlay .panel-grip:hover { background: var(--buttonHover); color: var(--text); }
+.overlay .panel-grip:active { cursor: grabbing; }
+.overlay .panel-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.floating-panel > .panel-grip { width: 100%; border-radius: 0; }
+/* A shrunk panel is only its handle, wherever it was held (17.21). */
+.overlay[data-shrunk] { width: fit-content; min-width: 0; padding: 0; }
+.overlay[data-shrunk] > :not(.panel-grip) { display: none; }
+.overlay[data-shrunk] > .panel-grip { width: auto; min-height: 28px; gap: 4px; padding: 0 10px 0 6px; }
+.panel-name { font-size: 12px; white-space: nowrap; }
+.canvas-toolbar { top: 12px; left: 12px; right: 12px; margin-inline: auto; width: fit-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 6px; padding: 6px 10px; flex-wrap: wrap; }
+.canvas-toolbar a { display: inline-flex; color: var(--text); padding: 5px; }
+.canvas-title { display: flex; flex-direction: column; line-height: 1.2; max-width: 280px; }
+.canvas-title strong, .canvas-title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.canvas-title span { font-size: 12px; }
+.divider { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.overlay button { display: inline-flex; align-items: center; gap: 5px; }
+.save-state { font-size: 12px; color: var(--muted); min-width: 110px; }
+.save-state[data-state='retrying'] { color: var(--error); font-weight: 600; }
+.palette-panel { top: 76px; left: 12px; width: 240px; max-height: var(--panel-room, calc(100vh - 144px)); }
+.details-panel { top: 76px; right: 12px; width: 290px; max-height: var(--panel-room, calc(100vh - 290px)); }
+.details-panel .section { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.details-panel fieldset.attributes { grid-template-columns: 1fr; }
+.details-panel input:not([type='checkbox']), .details-panel select, .details-panel textarea { width: 100%; }
+.stack { border: 0; padding: 0; margin: 0; }
+.align-toolbar { top: 76px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px 8px; }
+.zoom-controls { bottom: 16px; left: 12px; display: flex; align-items: center; gap: 4px; padding: 4px 6px; }
+.zoom-level { font-size: 12px; min-width: 42px; text-align: center; }
+.restore-overlays { top: 12px; left: 12px; padding: 6px 10px; }
+.op-error { bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 8px 12px; color: var(--error); max-width: 70vw; }
+.empty-canvas { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); color: var(--muted); pointer-events: none; text-align: center; max-width: 420px; }
+.minimap-panel { right: 12px; bottom: 16px; }
+.minimap-panel .floating-body { padding: 0; overflow: hidden; }
+.minimap.react-flow__minimap { position: static; margin: 0; background: var(--panel); }
+
+.palette h3 { margin: 10px 0 6px; }
+.palette h3:first-child { margin-top: 0; }
+.palette-types { display: flex; flex-direction: column; gap: 4px; list-style: none; padding: 0; margin: 0; }
+.palette-subtypes { margin: 4px 0 0 14px; }
+.palette-type-row { display: flex; gap: 4px; }
+.palette-type-row .palette-type { flex: 1; min-width: 0; }
+.palette-expand { flex: none; padding: 4px; background: none; }
+.palette-browse { width: 100%; justify-content: center; gap: 6px; margin-bottom: 4px; }
+.add-connected { position: fixed; padding: 10px; overflow-y: auto; z-index: 20; }
+.add-connected-type { flex: none; margin-left: auto; font-size: 0.8em; }
+.add-connected .palette-results button { cursor: pointer; gap: 6px; }
+.palette-type { justify-content: flex-start; width: 100%; cursor: grab; background: var(--panel2); }
+.palette-search { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.palette-search input { width: 100%; min-width: 0; }
+.palette-results { list-style: none; padding: 0; margin: 6px 0 0; }
+.palette-group { margin: 8px 0 2px; font-size: 0.8em; font-weight: 600; color: var(--muted); }
+.palette-results button { width: 100%; justify-content: flex-start; border: 0; background: none; cursor: grab; text-align: left; padding: 4px 6px; }
+.palette-results button:hover { background: var(--buttonHover); }
+.palette-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.browse-results { max-height: 50vh; overflow: auto; margin-bottom: 8px; }
+.browse-results thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.browse-results td:not(.browse-name) { white-space: nowrap; }
+.browse-name { overflow-wrap: anywhere; min-width: 240px; }
+/* Recently changed lists what the diagram can't take, so that nothing seems missing, but greyed and not tickable (3.4). */
+.browse-results tr.unavailable td { color: var(--muted); cursor: default; }
+.related-list .check { align-items: flex-start; overflow-wrap: anywhere; }
+.related-list { max-height: 45vh; overflow: auto; }
+
+/* Cards (17.12). Text uses neutral colours, so type colour is decoration and never the only signal (N9). */
+.object-card { width: 100%; height: 100%; overflow: hidden; padding: 9px 11px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-top: 3px solid var(--type-colour); border-radius: 12px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.1), 0 3px 8px rgb(0 0 0 / 0.07); transition: box-shadow 0.12s ease, border-color 0.12s ease; }
+.object-card[data-shape='rectangle'] { border-radius: 2px; }
+.object-card[data-shape='circle'] { border-radius: 40px; padding-inline: 20px; }
+.object-card[data-shape='cylinder'] { border-radius: 50% / 14px; padding-top: 14px; }
+.react-flow__node:hover .object-card { box-shadow: 0 2px 4px rgb(0 0 0 / 0.14), 0 6px 14px rgb(0 0 0 / 0.1); }
+.react-flow__node.selected .object-card { border-color: var(--accent); border-top-color: var(--type-colour); box-shadow: 0 0 0 2px var(--accent); }
+.react-flow__node:focus-visible { outline: none; }
+.react-flow__node:focus-visible .object-card { box-shadow: 0 0 0 3px var(--accent); }
+.object-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.object-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; color: var(--type-colour); background: color-mix(in srgb, var(--type-colour) 14%, transparent); border-radius: 6px; }
+.object-badge[data-shape='circle'] { border-radius: 50%; }
+.object-badge[data-shape='diamond'] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.object-badge[data-shape='hexagon'] { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+.object-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.object-type { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 4px; white-space: nowrap; }
+.object-status { overflow: hidden; text-overflow: ellipsis; }
+.object-detail { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.react-flow__handle { width: 10px; height: 10px; background: var(--accent); border: 2px solid var(--panel); opacity: 0; transition: opacity 0.12s ease; }
+.react-flow__node:hover .react-flow__handle, .react-flow__node.selected .react-flow__handle, .react-flow__handle.connectingfrom, .react-flow__handle.connectingto { opacity: 1; }
+.context-toolbar { display: flex; align-items: center; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 3px 12px rgb(0 0 0 / 0.16); }
+.context-toolbar button, .context-toolbar a.button { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 3px 7px; }
+.context-toolbar select { font-size: 12px; padding: 3px 4px; }
+
+/* Containment, drill-down, boundaries and the legend (3.8, 3.9, 3.11, 3.13). */
+.object-card.is-container { background: color-mix(in srgb, var(--type-colour) 7%, var(--panel)); box-shadow: none; }
+.drill { margin-left: auto; flex: none; display: inline-flex; padding: 2px; border: 0; background: none; color: var(--muted); border-radius: 5px; }
+.drill.expand { align-items: center; gap: 2px; font-size: 11px; }
+.drill.expand + .drill { margin-left: 0; }
+.drill:hover { background: var(--buttonHover); color: var(--text); }
+.react-flow__node-boundary { background: none; border: 0; padding: 0; }
+.boundary { width: 100%; height: 100%; border: 1.5px dashed var(--control); border-radius: 12px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+.boundary[data-kind='lane'] { border-style: solid; border-radius: 4px; }
+.react-flow__node.selected .boundary { border-color: var(--accent); }
+.boundary-label { padding: 7px 12px; font-size: 13px; font-weight: 600; color: var(--text); }
+/* A diagram's subject, drawn as the outline round its children, as C4 draws a system's boundary (3.31). */
+.subject-boundary { width: 100%; height: 100%; border: 2px dashed var(--type-colour); border-radius: 10px; background: color-mix(in srgb, var(--type-colour) 4%, transparent); box-sizing: border-box; }
+.react-flow__node.selected .subject-boundary { border-color: var(--accent); }
+/* A boundary drawn by hand (3.39), drawn as the subject's is, in a colour of its own, with its label in a corner. */
+.drawn-boundary { position: relative; width: 100%; height: 100%; border: 2px dashed var(--boundary-colour); border-radius: 10px; background: color-mix(in srgb, var(--boundary-colour) 4%, transparent); box-sizing: border-box; }
+.react-flow__node.selected .drawn-boundary { border-color: var(--accent); }
+.drawn-boundary-label { position: absolute; max-width: calc(100% - 20px); padding: 8px 10px; font-weight: 700; font-size: 15px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawn-boundary-label[data-corner='bottom-left'] { left: 0; bottom: 0; }
+.drawn-boundary-label[data-corner='bottom-right'] { right: 0; bottom: 0; }
+.drawn-boundary-label[data-corner='top-left'] { left: 0; top: 0; }
+.drawn-boundary-label[data-corner='top-right'] { right: 0; top: 0; }
+/* Its description follows the name, in ordinary weight (3.39). */
+.drawn-boundary-description { margin-left: 8px; font-weight: 400; color: var(--muted); }
+.drawn-boundary-label input { font: inherit; width: 220px; max-width: 100%; }
+.boundary-menu button[aria-pressed='true'] { background: var(--buttonHover); border-color: var(--accent); }
+.boundary-colour { display: inline-flex; }
+.boundary-colour input { width: 28px; height: 24px; padding: 0 2px; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+/* While a boundary is being drawn, the canvas takes the pointer (3.39). */
+.draw-overlay { position: absolute; inset: 0; z-index: 4; cursor: crosshair; }
+.draw-overlay-rect { position: absolute; border: 2px dashed var(--accent); border-radius: 10px; background: color-mix(in srgb, var(--accent) 6%, transparent); pointer-events: none; }
+.draw-hint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; box-shadow: 0 3px 12px rgb(0 0 0 / 0.16); pointer-events: none; }
+.palette-draw { width: 100%; justify-content: flex-start; gap: 6px; background: var(--panel2); }
+.palette-draw[aria-pressed='true'] { border-color: var(--accent); }
+.subject-boundary-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; min-width: 0; }
+.subject-boundary-name { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subject-boundary-type { font-size: 12px; color: var(--muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+/* Starts beside the palette and zoom controls rather than on top of them. */
+.legend { bottom: 16px; left: 276px; max-height: min(40vh, var(--panel-room, 40vh)); min-width: 150px; }
+.legend h3 { margin: 0 0 4px; font-size: 12px; }
+.legend ul { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.legend li { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
+.legend-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.legend-swatch[data-shape='circle'] { border-radius: 50%; }
+.legend-swatch[data-shape='diamond'] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.legend-swatch[data-shape='hexagon'] { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+.details-panel details.section { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.details-panel summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+.stack-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.stack-list button { text-align: left; }
+.capped { max-height: 180px; overflow: auto; }
+
+/* Matrix and catalogue diagrams use the page rather than the canvas. */
+.view-page { padding: 12px 20px; background: var(--bg); min-height: 100vh; }
+.view-header { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; }
+.view-header a { display: inline-flex; color: var(--text); padding: 5px; }
+.view-header button { display: inline-flex; align-items: center; gap: 5px; }
+.view-page table.catalogue { background: var(--panel); }
+.matrix-scroll { overflow: auto; max-height: calc(100vh - 150px); border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.matrix-capture { width: fit-content; background: var(--panel); }
+table.matrix { width: auto; border-collapse: separate; border-spacing: 0; }
+table.matrix th { font-size: 12px; background: var(--panel); white-space: nowrap; }
+table.matrix thead th { position: sticky; top: 0; z-index: 2; height: 130px; vertical-align: bottom; padding: 6px 2px; }
+table.matrix thead th a { display: block; writing-mode: vertical-rl; transform: rotate(180deg); max-height: 120px; overflow: hidden; text-overflow: ellipsis; margin: 0 auto; }
+table.matrix tbody th { position: sticky; left: 0; z-index: 1; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+table.matrix thead th:first-child { left: 0; z-index: 3; }
+table.matrix td { padding: 0; width: 30px; min-width: 30px; height: 28px; text-align: center; border-left: 1px solid var(--line); }
+table.matrix td.filled { background: var(--accentSoft); color: var(--accent); }
+table.matrix td button { width: 100%; height: 100%; min-height: 27px; border: 0; background: none; padding: 0; color: inherit; border-radius: 0; }
+table.matrix td button:hover { background: var(--buttonHover); }
+
+/* Other people on the diagram (N4). Drawn in diagram coordinates, and never in the way of the mouse. */
+.live-cursor, .live-selection, .live-ghost { position: absolute; top: 0; left: 0; pointer-events: none; }
+.live-cursor { transform-origin: 0 0; z-index: 1000; color: var(--who); }
+.live-cursor svg { display: block; fill: var(--who); stroke: #fff; stroke-width: 1; }
+.live-cursor span, .live-ghost span {
+  display: inline-block; margin: 2px 0 0 10px; padding: 1px 6px; border-radius: 4px; background: var(--who); color: #fff;
+  font-size: 12px; white-space: nowrap; transform-origin: 0 0;
+}
+.live-selection { border: 2px solid var(--who); border-radius: 10px; z-index: 999; }
+.live-ghost { border: 2px dashed var(--who); border-radius: 8px; z-index: 999; background: color-mix(in srgb, var(--who) 8%, transparent); }
+.live-ghost span { margin: -22px 0 0 0; }
+.live-people { display: inline-flex; align-items: center; gap: 4px; }
+.live-person {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 600;
+}
+/* An embedded share link is usually small, so the overview map is left out (11.6). */
+.embedded .minimap-panel { display: none; }
+
+/* The ends of a selected line, dragged round a card's border to fix where the line meets it (3.29). A filled one is fixed. */
+.line-end-handle { position: absolute; left: 0; top: 0; width: 12px; height: 12px; padding: 0; border: 2px solid var(--accent); border-radius: 50%; background: var(--panel); cursor: grab; pointer-events: all; z-index: 1; }
+.line-end-handle:hover { background: var(--accentSoft); }
+.line-end-handle:active { cursor: grabbing; }
+.line-end-handle.is-fixed { background: var(--accent); }
+.line-end-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Lies over a selected line's label, which shows through it, so the label itself is what is dragged (3.36). */
+.line-label-handle { position: absolute; left: 0; top: 0; height: 19px; padding: 0; border: 1px dashed var(--accent); border-radius: 4px; background: transparent; cursor: grab; pointer-events: all; }
+.line-label-handle:hover { background: color-mix(in srgb, var(--accentSoft) 40%, transparent); }
+.line-label-handle:active { cursor: grabbing; }
+.line-label-handle.is-moved { border-style: solid; }
+.line-label-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A line's label typed over in place, after F2 (3.37). */
+.line-label-input { position: absolute; left: 0; top: 0; width: 18ch; font-size: 11px; padding: 2px 5px; border: 1px solid var(--accent); border-radius: 4px; background: var(--canvas); color: var(--text); pointer-events: all; }
+
+/* The toolbar above a selected connector line, as cards have (3.38). */
+.edge-toolbar { position: absolute; pointer-events: all; z-index: 10; white-space: nowrap; }

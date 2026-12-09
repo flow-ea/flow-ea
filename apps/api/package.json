@@ -1,0 +1,36 @@
+{
+  "name": "@flow-ea/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json --noEmit",
+    "start": "node dist/server.js",
+    "test": "vitest run",
+    "test:embedded": "TEST_DB=embedded vitest run",
+    "dev": "tsx watch --env-file=dev.env src/server.ts",
+    "dev:agent": "tsx watch --env-file=dev.env --env-file=agent.dev.env src/agentWorker.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
+    "@fastify/websocket": "^11.3.7",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@flow-ea/shared": "*",
+    "fastify": "^5.0.0",
+    "jose": "^6.0.0",
+    "kafkajs": "^2.2.4",
+    "pg": "^8.13.0",
+    "yaml": "^2.6.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.11.0",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}

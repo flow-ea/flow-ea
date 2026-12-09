@@ -1,0 +1,28 @@
+{
+  "name": "flow-ea",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "concurrently": "^9.0.0",
+    "kafkajs": "^2.2.4",
+    "tsx": "^4.19.0"
+  },
+  "scripts": {
+    "dev": "docker compose -f docker-compose.dev.yml up -d && npm run build -w @flow-ea/shared && concurrently -n api,web \"npm run dev -w @flow-ea/api\" \"npm run dev -w @flow-ea/web\"",
+    "build": "npm run build -w @flow-ea/shared && npm run build -w @flow-ea/api && npm run build -w @flow-ea/web",
+    "typecheck": "npm run build -w @flow-ea/shared && npm run typecheck -w @flow-ea/api && npm run typecheck -w @flow-ea/web",
+    "test": "npm run build -w @flow-ea/shared && npm test -w @flow-ea/shared && npm test -w @flow-ea/api && npm test -w @flow-ea/web",
+    "test:embedded": "npm run build -w @flow-ea/shared && npm run test:embedded -w @flow-ea/api",
+    "test:e2e": "playwright test canvas exploration leanix",
+    "test:performance": "playwright test performance",
+    "test:scale": "npm run build -w @flow-ea/shared && tsx --max-old-space-size=8192 scripts/scale.ts",
+    "test:stack": "scripts/test-stack.sh",
+    "test:rehearsal": "scripts/rehearse.sh"
+  }
+}

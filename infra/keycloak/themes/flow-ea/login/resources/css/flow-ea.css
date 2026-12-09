@@ -1,0 +1,63 @@
+/* The sign-in page in the app's colours: the values are TOKENS in apps/web/src/theme.tsx. */
+:root {
+  --flow-ea-bg: #f5f6f8;
+  --flow-ea-text: #1f2937;
+  --flow-ea-panel: #ffffff;
+  --keycloak-card-top-color: #2456c9;
+  --pf-v5-global--FontFamily--text: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pf-v5-global--FontFamily--heading: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pf-v5-global--primary-color--100: #2456c9;
+  --pf-v5-global--primary-color--200: #1c46a6;
+  --pf-v5-global--link--Color: #2456c9;
+  --pf-v5-global--link--Color--hover: #1c46a6;
+  --pf-v5-global--active-color--100: #2456c9;
+}
+
+:root.pf-v5-theme-dark {
+  --flow-ea-bg: #12151a;
+  --flow-ea-text: #e7eaee;
+  --flow-ea-panel: #1b2027;
+  --keycloak-card-top-color: #7ea6ff;
+  --pf-v5-global--primary-color--100: #7ea6ff;
+  --pf-v5-global--primary-color--200: #9bbbff;
+  /* PatternFly's dark buttons take their background and text from these two. */
+  --pf-v5-global--primary-color--300: #7ea6ff;
+  --pf-v5-global--primary-color--400: #0e1420;
+  --pf-v5-global--link--Color: #7ea6ff;
+  --pf-v5-global--link--Color--hover: #9bbbff;
+  --pf-v5-global--active-color--100: #7ea6ff;
+}
+
+/* PatternFly sets these to its light text, which is unreadable on the lighter accent. */
+:root.pf-v5-theme-dark .pf-v5-c-button {
+  --pf-v5-c-button--m-primary--hover--Color: #0e1420;
+  --pf-v5-c-button--m-primary--focus--Color: #0e1420;
+  --pf-v5-c-button--m-primary--active--Color: #0e1420;
+}
+
+.login-pf body { background: var(--flow-ea-bg); }
+.pf-v5-c-login__main { background-color: var(--flow-ea-panel); }
+
+div.kc-logo-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: auto;
+  height: auto;
+  background: none;
+}
+div.kc-logo-text::before {
+  content: '';
+  width: 36px;
+  height: 36px;
+  background: url('../img/logo.svg') center / contain no-repeat;
+}
+div.kc-logo-text span {
+  display: inline;
+  color: var(--flow-ea-text);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
