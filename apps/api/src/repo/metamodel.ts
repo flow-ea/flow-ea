@@ -25,7 +25,7 @@ type Owner = { kind: 'object_type' | 'relationship_type'; id: string };
 const ownerColumn = (o: Owner) => (o.kind === 'object_type' ? 'object_type_id' : 'relationship_type_id');
 
 export async function loadMetamodel(tx: Tx): Promise<Metamodel> {
-  const org = await tx.query('SELECT metamodel_revision, templates FROM app.organisations WHERE id = app.current_org()');
+  const org = await tx.query('SELECT metamodel_revision, leanix_enabled FROM app.organisations WHERE id = app.current_org()');
   const types = await tx.query('SELECT * FROM app.object_types ORDER BY lower(name)');
   const exclusions = await tx.query('SELECT object_type_id, attribute_id, relationship_type_id FROM app.root_exclusions');
   const rels = await tx.query('SELECT * FROM app.relationship_types ORDER BY lower(name)');
@@ -56,7 +56,7 @@ export async function loadMetamodel(tx: Tx): Promise<Metamodel> {
   };
   return {
     revision: org.rows[0].metamodel_revision,
-    templates: org.rows[0].templates,
+    leanix: org.rows[0].leanix_enabled,
     root: toType(types.rows.find((t) => t.is_root), null),
     objectTypes: nodes.map((n) => toType(n.row, n)),
     relationshipTypes: rels.rows.map((r): RelationshipType => ({
@@ -781,27 +781,15 @@ type DocAttribute = MetamodelDocument['objectTypes'][number]['attributes'][numbe
 type DocStatus = MetamodelDocument['objectTypes'][number]['statuses'][number];
 
 /**
- * Applies a document in the caller's transaction, so a failure leaves nothing behind (1.15, 1.16).
- *
- * `merge`, for a file, matches what the file names by name (planMerge in shared), gives it the file's
- * settings, adds what it lacks to its lists and adds what is new. Nothing is deleted. `add`, for a
- * template, refuses a file naming an object type or diagram type that already exists, or a root
- * attribute of another kind, and leaves what matches as it is.
+ * Applies a file in the caller's transaction, so a failure leaves nothing behind (1.15, 1.16). It matches
+ * what the file names by name (planMerge in shared), gives it the file's settings, adds what it lacks to
+ * its lists and adds what is new. Nothing is deleted.
  */
-export async function applyDocument(tx: Tx, ctx: Ctx, doc: MetamodelDocument, mode: 'add' | 'merge' = 'add') {
+export async function applyDocument(tx: Tx, ctx: Ctx, doc: MetamodelDocument) {
   const m = await loadMetamodel(tx);
   const current = currentDocument(m);
   const plan = planMerge(current, doc);
-  const updating = mode === 'merge';
   const root = m.root;
-  if (mode === 'add') {
-    const clashes = [
-      ...doc.objectTypes.filter((t) => [...m.objectTypes, root].some((c) => sameName(c.name, t.name))).map((t) => `object type "${t.name}"`),
-      ...(doc.root?.attributes ?? []).filter((a) => root.attributes.some((c) => sameName(c.name, a.name) && c.type !== a.type)).map((a) => `root attribute "${a.name}"`),
-      ...doc.diagramTypes.filter((t) => m.diagramTypes.some((c) => sameName(c.name, t.name))).map((t) => `diagram type "${t.name}"`),
-    ];
-    if (clashes.length) throw conflict(`These already exist: ${clashes.join(', ')}. Nothing was imported`);
-  }
   const carrying = doc.objectTypes.filter((t) => t.carriesChange && !m.objectTypes.find((c) => sameName(c.name, t.name))?.carriesChange).map((t) => t.name);
   if (carrying.length) {
     const { rows: [org] } = await tx.query('SELECT live_workspace_id FROM app.organisations WHERE id = app.current_org()');
@@ -824,24 +812,16 @@ export async function applyDocument(tx: Tx, ctx: Ctx, doc: MetamodelDocument, mo
     for (const s of incoming) {
       const found = existing.find((x) => !x.inheritedFrom && sameName(x.name, s.name));
       if (!found) await createStatus(tx, ctx, typeId, s);
-      else if (updating && statusChanges(found, s).length) await updateStatus(tx, ctx, found.id, { colour: s.colour });
+      else if (statusChanges(found, s).length) await updateStatus(tx, ctx, found.id, { colour: s.colour });
     }
   };
 
   if (doc.root) {
-    if (updating) {
-      const fields = rootChanges(current.root, doc.root);
-      if (fields.length) {
-        await updateObjectType(tx, ctx, root.id, {
-          name: doc.root.name, pluralName: doc.root.pluralName ?? (fields.includes('name') ? doc.root.name : root.pluralName), description: doc.root.description,
-        });
-      }
-    } else {
-      // A template renames the root only if nothing is on it yet.
-      const empty = root.attributes.length === 0 && root.statuses.length === 0 && !m.relationshipTypes.some((r) => r.sourceTypeId === root.id || r.targetTypeId === root.id);
-      if (empty && doc.root.name !== root.name) {
-        await updateObjectType(tx, ctx, root.id, { name: doc.root.name, pluralName: doc.root.pluralName ?? doc.root.name, description: doc.root.description });
-      }
+    const fields = rootChanges(current.root, doc.root);
+    if (fields.length) {
+      await updateObjectType(tx, ctx, root.id, {
+        name: doc.root.name, pluralName: doc.root.pluralName ?? (fields.includes('name') ? doc.root.name : root.pluralName), description: doc.root.description,
+      });
     }
     await mergeStatuses(root.id, root.statuses, doc.root.statuses);
   }
@@ -862,15 +842,13 @@ export async function applyDocument(tx: Tx, ctx: Ctx, doc: MetamodelDocument, mo
       for (const s of t.statuses) await createStatus(tx, ctx, created.id, s);
       continue;
     }
-    if (updating) {
-      const before = current.objectTypes.find((x) => sameName(x.name, found.name))!;
-      // The connector and switches come once the relationship types they name exist.
-      if (objectTypeChanges(before, t).some((f) => f !== 'connector' && f !== 'excludes')) {
-        await updateObjectType(tx, ctx, found.id, {
-          pluralName: t.pluralName, description: t.description, icon: t.icon, colour: t.colour, shape: t.shape,
-          parentTypeId, hotkey: t.hotkey ?? null, carriesChange: t.carriesChange ?? false,
-        });
-      }
+    const before = current.objectTypes.find((x) => sameName(x.name, found.name))!;
+    // The connector and switches come once the relationship types they name exist.
+    if (objectTypeChanges(before, t).some((f) => f !== 'connector' && f !== 'excludes')) {
+      await updateObjectType(tx, ctx, found.id, {
+        pluralName: t.pluralName, description: t.description, icon: t.icon, colour: t.colour, shape: t.shape,
+        parentTypeId, hotkey: t.hotkey ?? null, carriesChange: t.carriesChange ?? false,
+      });
     }
     await mergeStatuses(found.id, found.statuses, t.statuses);
   }
@@ -882,7 +860,6 @@ export async function applyDocument(tx: Tx, ctx: Ctx, doc: MetamodelDocument, mo
       // Creating a type with data model ends gave it these already.
       const row = rows.find((r) => sameName(r.name, a.name) || (owner.kind === 'relationship_type' && a.key && r.key === a.key && DATA_MODEL_ATTRIBUTE_KEYS.includes(a.key)));
       if (!row) { await createAttribute(tx, ctx, owner, attributeInput(a)); continue; }
-      if (!updating) continue;
       const before = toAttribute(row);
       const beforeDoc = { ...before, defaultValue: before.defaultValue ?? undefined, targetType: typeName(before.targetObjectTypeId) };
       const fields = attributeChanges(beforeDoc, a);
@@ -909,7 +886,7 @@ export async function applyDocument(tx: Tx, ctx: Ctx, doc: MetamodelDocument, mo
       id = (await createRelationshipType(tx, ctx, { ...r, sourceTypeId, targetTypeId })).id;
     } else {
       id = found.id;
-      if (updating && relationshipTypeChanges(found, r).length) {
+      if (relationshipTypeChanges(found, r).length) {
         await updateRelationshipType(tx, ctx, id, {
           inverseName: r.inverseName, description: r.description, direction: r.direction, cardinality: r.cardinality, lineStyle: r.lineStyle,
           dataModel: r.dataModel, bundle: r.bundle, ...(r.containment === undefined ? {} : { containment: r.containment }),
@@ -926,7 +903,6 @@ export async function applyDocument(tx: Tx, ctx: Ctx, doc: MetamodelDocument, mo
     const want = t.connector ? { providerRelationshipTypeId: end(t.connector.provider), consumerRelationshipTypeId: end(t.connector.consumer) } : null;
     const existing = m.objectTypes.find((c) => c.id === id);
     if (!existing) { if (want) await setConnector(tx, ctx, id, want); continue; }
-    if (!updating) continue;
     const have = existing.connector;
     if ((have?.providerRelationshipTypeId ?? null) !== (want?.providerRelationshipTypeId ?? null) || (have?.consumerRelationshipTypeId ?? null) !== (want?.consumerRelationshipTypeId ?? null)) {
       await setConnector(tx, ctx, id, want);
@@ -953,7 +929,7 @@ export async function applyDocument(tx: Tx, ctx: Ctx, doc: MetamodelDocument, mo
     const found = m.diagramTypes.find((c) => sameName(c.name, d.name));
     if (!found) {
       await createDiagramType(tx, ctx, { ...d, objectTypeIds: d.objectTypes.map(idOf) });
-    } else if (updating && diagramTypeChanges(current.diagramTypes.find((x) => sameName(x.name, found.name))!, d).length) {
+    } else if (diagramTypeChanges(current.diagramTypes.find((x) => sameName(x.name, found.name))!, d).length) {
       await updateDiagramType(tx, ctx, found.id, {
         description: d.description, renderer: d.renderer, defaultLayout: d.defaultLayout, showLegend: d.showLegend,
         objectTypeIds: [...new Set([...found.objectTypeIds, ...d.objectTypes.map(idOf)])],

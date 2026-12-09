@@ -1,4 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 export const WEB = process.env.WEB_URL ?? 'http://localhost:8080';
 const KC = process.env.KEYCLOAK_URL ?? 'http://localhost:8180';
@@ -32,6 +33,13 @@ export function apiFor(bearer: string) {
     del: (url: string) => call('DELETE', url),
   };
 }
+
+/** A copy of a model from flow-ea/flow-models (packages/shared/fixtures), as a file to import. */
+export const modelFile = (name: 'enterprise-basics' | 'leanix-v4') => readFileSync(new URL(`../packages/shared/fixtures/${name}.json`, import.meta.url), 'utf8');
+
+/** Imports a model from flow-models into an organisation, as an Administrator would. */
+export const importModel = (client: ReturnType<typeof apiFor>, org: string, name: 'enterprise-basics' | 'leanix-v4') =>
+  client.post(`/orgs/${org}/metamodel/import`, { format: 'json', content: modelFile(name) });
 
 /** A new organisation on the running stack, with a metamodel and all three roles. */
 export async function seed() {

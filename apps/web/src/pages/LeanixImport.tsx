@@ -84,7 +84,7 @@ export function LeanixImport({ onFinished }: { onFinished: () => void }) {
       {s.missingTypes.length > 0 ? (
         <div role="alert">
           <p>{tr('This metamodel is not suitable for a LeanIX import, so importing is turned off. It has no types for: {{types}}.', { types: s.missingTypes.join(', ') })}</p>
-          <p><Trans i18nKey="<a>Set up a suitable metamodel</a>. The LeanIX v4 template has everything an import needs." components={{ a: <Link to="/settings/metamodel" /> }} /></p>
+          <p><Trans i18nKey="<a>Set up a suitable metamodel</a>. The LeanIX v4 model from <b>flow-models</b> has everything an import needs." components={{ a: <Link to="/settings/metamodel" />, b: <a href="https://github.com/flow-ea/flow-models" target="_blank" rel="noreferrer" /> }} /></p>
         </div>
       ) : s.missingAttributes.length > 0 ? (
         <div role="alert">

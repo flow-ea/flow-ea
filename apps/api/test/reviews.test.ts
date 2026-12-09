@@ -7,7 +7,7 @@ import { processRun, workQueue, type AgentApi } from '../src/agent/worker.js';
 
 import { withArchived, withTx } from '../src/db.js';
 import { ORG_CLIENT, signInAt, startFakeMcp } from './fakeMcp.js';
-import { ok, seedOrg, startTestApp, type TestApp } from './helpers.js';
+import { ok, seedOrg, startTestApp, type TestApp, importModel } from './helpers.js';
 
 let t: TestApp;
 let mcp: Awaited<ReturnType<typeof startFakeMcp>>;
@@ -33,7 +33,7 @@ async function connect(user: User, org: string, sourceId: string, login: string,
 /** An organisation with applications, interfaces drawn as connectors, AI connected, reviews on and a Git source. */
 async function setup(prefix: string, o: { reviewsOn?: boolean } = {}) {
   const s = await seedOrg(t, prefix);
-  ok(await s.admin.post(`${s.M}/templates/enterprise-basics`), 201);
+  ok(await importModel(s.admin, s.M, 'enterprise-basics'), 201);
   const m = ok(await s.admin.get(s.M));
   const typeId = (n: string) => m.objectTypes.find((x: any) => x.name === n).id as string;
   const app = typeId('Application');

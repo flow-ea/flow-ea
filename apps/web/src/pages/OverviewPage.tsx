@@ -7,6 +7,7 @@ import { api } from '../api';
 import { useDomains } from '../components/ObjectFields';
 import { ErrorMessage, Panel, Swatch } from '../components/ui';
 import { useSession } from '../session';
+import { FILES } from './metamodelNavigation';
 import { formatDate, formatNumber, tr } from '../i18n';
 import { Trans } from 'react-i18next';
 
@@ -39,7 +40,7 @@ function GettingStarted({ m, o, canAdmin, canWrite, canDraw }: { m: Metamodel; o
   return (
     <Panel title={tr('Getting started')}>
       <ol className="checklist">
-        {step(done.metamodel, canAdmin ? <Trans i18nKey="<a>Choose a template</a> to define what your model can hold." components={{ a: <Link to="/settings/metamodel" /> }} /> : tr('An Administrator defines what your model can hold.'))}
+        {step(done.metamodel, canAdmin ? <Trans i18nKey="<a>Import a metamodel</a> to define what your model can hold." components={{ a: <Link to={`/settings/metamodel#${FILES}`} /> }} /> : tr('An Administrator defines what your model can hold.'))}
         {step(done.object, canWrite ? <Trans i18nKey="<add>Add your first object</add>, or <import>import a spreadsheet</import>." components={{ add: <Link to="/objects" />, import: <Link to="/settings/import" /> }} /> : tr('Objects appear here once someone adds them.'))}
         {step(done.relationship, tr('Open an object and connect it to another.'))}
         {step(done.diagram, canDraw ? <Trans i18nKey="<a>Draw a diagram</a> of anything in the model." components={{ a: <Link to="/diagrams" /> }} /> : tr('Diagrams appear here once someone draws them.'))}

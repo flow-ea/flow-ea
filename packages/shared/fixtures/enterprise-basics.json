@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "root": {
+    "name": "Object",
+    "pluralName": "Objects",
+    "description": "",
+    "attributes": [],
+    "statuses": [
+      {
+        "name": "Proposed",
+        "colour": "#6b7280"
+      },
+      {
+        "name": "Live",
+        "colour": "#16a34a"
+      },
+      {
+        "name": "Deprecated",
+        "colour": "#d97706"
+      },
+      {
+        "name": "Retired",
+        "colour": "#dc2626"
+      }
+    ]
+  },
+  "objectTypes": [
+    {
+      "name": "Application",
+      "pluralName": "Applications",
+      "description": "A software system that the organisation runs or buys.",
+      "icon": "app",
+      "colour": "#2563eb",
+      "shape": "rounded",
+      "attributes": [
+        {
+          "name": "Owner",
+          "type": "user",
+          "required": false,
+          "unique": false,
+          "options": []
+        },
+        {
+          "name": "Criticality",
+          "type": "single_select",
+          "required": false,
+          "unique": false,
+          "defaultValue": "Medium",
+          "options": [
+            "Low",
+            "Medium",
+            "High"
+          ]
+        },
+        {
+          "name": "Documentation",
+          "type": "url",
+          "required": false,
+          "unique": false,
+          "options": []
+        }
+      ],
+      "statuses": []
+    },
+    {
+      "name": "Business Capability",
+      "pluralName": "Business Capabilities",
+      "description": "Something the business is able to do.",
+      "icon": "layers",
+      "colour": "#7c3aed",
+      "shape": "rectangle",
+      "attributes": [
+        {
+          "name": "Strategic importance",
+          "type": "single_select",
+          "required": false,
+          "unique": false,
+          "options": [
+            "Commodity",
+            "Enabling",
+            "Differentiating"
+          ]
+        }
+      ],
+      "statuses": []
+    },
+    {
+      "name": "Technology",
+      "pluralName": "Technologies",
+      "description": "A product, platform or framework that applications are built on.",
+      "icon": "cpu",
+      "colour": "#0d9488",
+      "shape": "hexagon",
+      "attributes": [
+        {
+          "name": "End of support",
+          "type": "date",
+          "required": false,
+          "unique": false,
+          "options": []
+        }
+      ],
+      "statuses": []
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "name": "supports",
+      "inverseName": "is supported by",
+      "description": "",
+      "source": "Application",
+      "target": "Business Capability",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "realises",
+      "inverseName": "is realised by",
+      "description": "",
+      "source": "Application",
+      "target": "Business Capability",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "runs on",
+      "inverseName": "hosts",
+      "description": "",
+      "source": "Application",
+      "target": "Technology",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "integrates with",
+      "inverseName": "integrates with",
+      "description": "",
+      "source": "Application",
+      "target": "Application",
+      "direction": "bidirectional",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "dataModel": false,
+      "bundle": false,
+      "attributes": [
+        {
+          "name": "Protocol",
+          "type": "text",
+          "required": false,
+          "unique": false,
+          "options": []
+        }
+      ]
+    }
+  ],
+  "diagramTypes": [
+    {
+      "name": "Application landscape",
+      "description": "How applications connect and what they run on.",
+      "renderer": "graph",
+      "defaultLayout": "layered",
+      "showLegend": true,
+      "objectTypes": [
+        "Application",
+        "Technology"
+      ]
+    },
+    {
+      "name": "Capability map",
+      "description": "Which applications support each capability.",
+      "renderer": "graph",
+      "defaultLayout": "grid",
+      "showLegend": true,
+      "objectTypes": [
+        "Application",
+        "Business Capability"
+      ]
+    }
+  ]
+}

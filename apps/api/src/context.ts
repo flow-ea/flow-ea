@@ -1,6 +1,6 @@
 import type { Role } from '@flow-ea/shared';
 
-export type Route = 'ui' | 'canvas' | 'api' | 'import' | 'template' | 'duplicate' | 'promotion' | 'copy' | 'agent';
+export type Route = 'ui' | 'canvas' | 'api' | 'import' | 'duplicate' | 'promotion' | 'copy' | 'agent';
 
 /** Who is acting, for which tenant and by which route. Passed to every write. */
 export interface Ctx {

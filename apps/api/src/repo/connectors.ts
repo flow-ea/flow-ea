@@ -1,4 +1,4 @@
-import { LEANIX_ATTRIBUTES, LEANIX_TEMPLATE, LEANIX_OBJECT_TYPES, leanixMetamodelGaps, leanixSettingsInput, type LeanixImportStatus, type LeanixSettings } from '@flow-ea/shared';
+import { LEANIX_ATTRIBUTES, LEANIX_OBJECT_TYPES, leanixMetamodelGaps, leanixSettingsInput, type LeanixImportStatus, type LeanixSettings } from '@flow-ea/shared';
 import { recordChange } from '../changes.js';
 import { allowedLeanixUrl, type LeanixAccess } from '../connectors/leanix.js';
 import { decryptToken, encryptToken } from '../connectors/secrets.js';
@@ -7,10 +7,20 @@ import type { Tx } from '../db.js';
 import { conflict, invalid, notFound } from '../errors.js';
 import { createAttribute, loadMetamodel } from './metamodel.js';
 
-/** Refuses anything to do with LeanIX until its template has been applied, so that nothing mentions it before (12.8). */
-export async function assertLeanixTemplate(tx: Tx): Promise<void> {
-  const { rows } = await tx.query('SELECT $1 = ANY(templates) AS applied FROM app.organisations WHERE id = app.current_org()', [LEANIX_TEMPLATE]);
-  if (!rows[0]?.applied) throw notFound('LeanIX');
+/** Refuses anything to do with LeanIX until an Administrator turns it on, so that nothing mentions it before (12.8). */
+export async function assertLeanixOn(tx: Tx): Promise<void> {
+  const { rows } = await tx.query('SELECT leanix_enabled FROM app.organisations WHERE id = app.current_org()');
+  if (!rows[0]?.leanix_enabled) throw notFound('LeanIX');
+}
+
+/** Turning LeanIX off hides it again and keeps its connection, which turning it back on restores (15.6). */
+export async function setLeanixEnabled(tx: Tx, ctx: Ctx, enabled: boolean) {
+  const { rows: [r] } = await tx.query('SELECT leanix_enabled FROM app.organisations WHERE id = $1 FOR UPDATE', [ctx.orgId]);
+  if (r.leanix_enabled !== enabled) {
+    await tx.query('UPDATE app.organisations SET leanix_enabled = $2 WHERE id = $1', [ctx.orgId, enabled]);
+    await recordChange(tx, ctx, { kind: 'organisation', id: ctx.orgId, action: 'updated', before: { leanixEnabled: r.leanix_enabled }, after: { leanixEnabled: enabled } });
+  }
+  return { enabled };
 }
 
 export async function getLeanixSettings(tx: Tx): Promise<LeanixSettings | null> {
@@ -62,12 +72,12 @@ export async function leanixImportStatus(tx: Tx): Promise<LeanixImportStatus> {
 
 /** The refusal both when a read starts and when an import runs, since the metamodel can change in between (12.9). */
 export function unsuitableMessage(status: Pick<LeanixImportStatus, 'missingTypes' | 'missingAttributes'>): string | null {
-  if (status.missingTypes.length) return `This metamodel is not suitable for a LeanIX import. It needs these types: ${status.missingTypes.join(', ')}. An Administrator can apply the LeanIX v4 template in Metamodel`;
+  if (status.missingTypes.length) return `This metamodel is not suitable for a LeanIX import. It needs these types: ${status.missingTypes.join(', ')}. An Administrator can import the LeanIX v4 model from flow-ea/flow-models in Metamodel`;
   if (status.missingAttributes.length) return `This metamodel is not suitable for a LeanIX import. It needs the attributes ${[...new Set(status.missingAttributes.map((a) => a.attribute))].join(' and ')} on ${[...new Set(status.missingAttributes.map((a) => a.type))].join(', ')}`;
   return null;
 }
 
-/** For a metamodel from the LeanIX v4 template before it held these attributes. Everything else about it is already right. */
+/** For a metamodel from the LeanIX v4 model before it held these attributes. Everything else about it is already right. */
 export async function addLeanixAttributes(tx: Tx, ctx: Ctx) {
   let m = await loadMetamodel(tx);
   const gaps = leanixMetamodelGaps(m);

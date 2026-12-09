@@ -103,6 +103,20 @@ services:
       timeout: 2s
       retries: 15
 
+  # Stands in for flow-ea/flow-models in the browser tests (1.26). Only scripts/test-stack.sh starts it.
+  fake-models:
+    image: node:24-alpine
+    profiles: [test]
+    command: ["node", "/fake-models.mjs"]
+    volumes:
+      - ./e2e/fake-models.mjs:/fake-models.mjs:ro
+      - ./packages/shared/fixtures:/fixtures:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:4040/health"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
   # Stand-ins for a Git host's MCP server and an AI endpoint, for browser tests of reviews (14.23).
   fake-mcp:
     image: node:24-alpine
@@ -161,6 +175,8 @@ services:
       # The company's identity provider, by its alias in Keycloak (15.15). The development realm's stand-in is company.
       FLOW_EA_SSO_ALIAS: ${FLOW_EA_SSO_ALIAS:-company}
       FLOW_EA_SSO_NAME: ${FLOW_EA_SSO_NAME:-Company}
+      # Where ready-made metamodels are read from (1.26). Without a colon, so that an empty value turns the library off.
+      FLOW_EA_MODELS_URL: ${FLOW_EA_MODELS_URL-https://raw.githubusercontent.com/flow-ea/flow-models/main/}
     ports:
       - "127.0.0.1:${API_PORT:-3000}:3000"
     depends_on:

@@ -1,4 +1,4 @@
-import { isAdministrator, ATTRIBUTE_TYPES, CARDINALITIES, carriesChange, connectorOf, lineageOf, objectTypeOf, rootExclusionsOf, DIRECTIONS, LAYOUTS, LINE_STYLES, relationshipTypesBetweenAllowed, RENDERERS, SHAPES, type AttributeDef, type AttributeType, type DiagramType, type MergeChange, type Metamodel, type ObjectType, type RelationshipType } from '@flow-ea/shared';
+import { isAdministrator, ATTRIBUTE_TYPES, CARDINALITIES, carriesChange, connectorOf, lineageOf, objectTypeOf, rootExclusionsOf, DIRECTIONS, LAYOUTS, LINE_STYLES, relationshipTypesBetweenAllowed, RENDERERS, SHAPES, type AttributeDef, type AttributeType, type DiagramType, type LibraryFile, type LibraryModel, type MergeChange, type Metamodel, MODEL_LIBRARY_HOME, type ModelLibraryList, type ObjectType, type RelationshipType } from '@flow-ea/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -307,9 +307,8 @@ function DiagramTypeCard({ d, m, canEdit }: { d: DiagramType; m: Metamodel; canE
 
 interface ImportPreview { changes: MergeChange[]; unchanged: number; problem: { message: string } | null }
 
-function TemplatesAndFiles({ canEdit, isEmpty }: { canEdit: boolean; isEmpty: boolean }) {
+function ImportAndExport({ canEdit }: { canEdit: boolean }) {
   const { M } = useSession();
-  const templates = useQuery({ queryKey: ['templates'], queryFn: () => api.get<{ key: string; name: string; description: string }[]>('/templates'), enabled: canEdit });
   const a = useAction();
   const [pending, setPending] = useState<{ name: string; format: 'json' | 'yaml'; content: string; preview: ImportPreview } | null>(null);
   const [done, setDone] = useState<number | null>(null);
@@ -330,31 +329,27 @@ function TemplatesAndFiles({ canEdit, isEmpty }: { canEdit: boolean; isEmpty: bo
     const preview = await api.post<ImportPreview>(`${M}/import/preview`, { format, content });
     setPending({ name: file.name, format, content, preview });
   });
+  // A model from the library previews exactly as an uploaded file does, and what was previewed is what imports (1.26).
+  const fromLibrary = (model: LibraryModel) => a.run(async () => {
+    setDone(null);
+    const file = await api.get<LibraryFile>(`${M}/library/${model.name}`);
+    const preview = await api.post<ImportPreview>(`${M}/import/preview`, { format: file.format, content: file.content });
+    setPending({ name: file.title, format: file.format, content: file.content, preview });
+  });
   const confirm = () => pending && a.run(async () => {
     await api.post(`${M}/import`, { format: pending.format, content: pending.content });
     setDone(pending.preview.changes.length);
     setPending(null);
   });
   return (
-    <Panel title={tr('Templates and files')}>
-      {canEdit && templates.data && templates.data.length > 0 && (
-        <section>
-          <h4>{tr('Templates')}</h4>
-          {templates.data.map((t) => (
-            <div className="row" key={t.key}>
-              <button className={isEmpty ? 'primary' : ''} disabled={a.busy} onClick={() => void a.run(() => api.post(`${M}/templates/${t.key}`))}>{tr('Use template: {{name}}', { name: t.name })}</button>
-              <span className="muted">{t.description}</span>
-            </div>
-          ))}
-        </section>
-      )}
-      <section aria-labelledby="metamodel-files">
-        <h4 id="metamodel-files">{tr('Import and export')}</h4>
+    <Panel title={tr('Import and export')}>
+      <section>
         <p className="muted">
           {canEdit
             ? tr('Export the metamodel as a JSON or YAML file to review or reuse it. Importing a file merges it into this metamodel by name: what it names takes its settings, what is new is added, and nothing is deleted. You see the changes before they apply.')
             : tr('Export the metamodel as a JSON or YAML file to review or reuse it.')}
         </p>
+        {canEdit && <ModelLibraryPicker busy={a.busy} onPreview={(m) => void fromLibrary(m)} />}
         <div className="row">
           <button onClick={() => void download('json')}>{tr('Export JSON')}</button>
           <button onClick={() => void download('yaml')}>{tr('Export YAML')}</button>
@@ -373,6 +368,49 @@ function TemplatesAndFiles({ canEdit, isEmpty }: { canEdit: boolean; isEmpty: bo
         {pending && <ImportReview pending={pending} busy={a.busy} onConfirm={() => void confirm()} onCancel={() => setPending(null)} />}
       </section>
     </Panel>
+  );
+}
+
+/**
+ * Ready-made metamodels from flow-ea/flow-models, or the deployment's copy of it, to preview and import without
+ * downloading a file (1.26). A deployment that turned the library off, or cannot reach it, still has the upload.
+ */
+function ModelLibraryPicker({ busy, onPreview }: { busy: boolean; onPreview: (model: LibraryModel) => void }) {
+  const { M } = useSession();
+  const library = useQuery({
+    queryKey: ['model-library', M], queryFn: () => api.get<ModelLibraryList>(`${M}/library`), retry: false, staleTime: 5 * 60 * 1000,
+  });
+  const repository = <a href={MODEL_LIBRARY_HOME} target="_blank" rel="noreferrer" />;
+  if (library.data && !library.data.enabled) {
+    return <p><Trans i18nKey="Find more open source metamodels to import at <a>github.com/flow-ea/flow-models</a>." components={{ a: repository }} /></p>;
+  }
+  return (
+    <section aria-labelledby="model-library">
+      <h4 id="model-library">{tr('From flow-models')}</h4>
+      <p className="muted"><Trans i18nKey="Ready-made metamodels from the open source <a>flow-ea/flow-models</a> repository, where you can also contribute your own." components={{ a: repository }} /></p>
+      {library.isPending && <p className="muted">{tr('Loading')}</p>}
+      <ErrorMessage error={library.error} />
+      {library.data?.models.length === 0 && <p className="muted">{tr('The library has no models this version of Flow can import.')}</p>}
+      {library.data && library.data.models.length > 0 && (
+        <ul className="model-library">
+          {library.data.models.map((m) => (
+            <li key={m.name} className="row">
+              <div>
+                <strong>{m.title}</strong>
+                <div className="muted">{m.summary}</div>
+                <div className="muted">{tr('{{types}} · {{relationships}} · {{diagrams}}', {
+                  types: tr('{{count, number}} object types', { count: m.objectTypes }),
+                  relationships: tr('{{count, number}} relationship types', { count: m.relationshipTypes }),
+                  diagrams: tr('{{count, number}} diagram types', { count: m.diagramTypes }),
+                })}</div>
+              </div>
+              <span className="spacer" />
+              <button disabled={busy} aria-label={tr('Preview {{model}}', { model: m.title })} onClick={() => onPreview(m)}>{tr('Preview')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -769,7 +807,7 @@ function TypeTree({ m, selection, canEdit, onNewType, onPick }: { m: Metamodel; 
       {tree.length === 0 && <p className="muted">{m.objectTypes.length ? tr('No type has that name.') : tr('No object types yet.')}</p>}
       <ul className="mm-branches mm-other">
         <li className={`mm-node${selection?.view === 'diagrams' ? ' is-selected' : ''}`}><span className="mm-toggle" /><Link to={`#${DIAGRAM_TYPES}`} aria-current={selection?.view === 'diagrams' ? 'true' : undefined} onClick={onPick}>{tr('Diagram types')} <span className="muted">{formatNumber(m.diagramTypes.length)}</span></Link></li>
-        <li className={`mm-node${selection?.view === 'files' ? ' is-selected' : ''}`}><span className="mm-toggle" /><Link to={`#${FILES}`} aria-current={selection?.view === 'files' ? 'true' : undefined} onClick={onPick}>{tr('Templates and files')}</Link></li>
+        <li className={`mm-node${selection?.view === 'files' ? ' is-selected' : ''}`}><span className="mm-toggle" /><Link to={`#${FILES}`} aria-current={selection?.view === 'files' ? 'true' : undefined} onClick={onPick}>{tr('Import and export')}</Link></li>
       </ul>
     </nav>
   );
@@ -820,7 +858,7 @@ export function MetamodelPage() {
               {m.diagramTypes.length === 0 && <p className="muted">{tr('No diagram types yet.')}</p>}
             </Panel>
           )}
-          {!creating && selection.view === 'files' && <TemplatesAndFiles canEdit={canEdit} isEmpty={m.objectTypes.length === 0} />}
+          {!creating && selection.view === 'files' && <ImportAndExport canEdit={canEdit} />}
         </div>
       </div>
     </>

@@ -6,7 +6,7 @@ export function safeUrl(value: unknown): string | null {
 
 /**
  * What a link in a table says, since a whole address is too long for a column: LeanIX for a
- * fact sheet once the organisation has applied the LeanIX template, otherwise the site's name.
+ * fact sheet once the organisation has turned LeanIX on, otherwise the site's name.
  */
 export function linkLabel(url: string, leanix = false): string {
   try {

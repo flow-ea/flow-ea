@@ -1,8 +1,8 @@
 # Metamodel files
 
-An Administrator can export an organisation's metamodel to a file and import one (stories 1.15 and 1.16), from **Settings** > **Metamodel** > **Templates and files** > **Import and export**. Files are JSON or YAML and have the same content either way. Their fixed text is in English whatever language the app is shown in (19.5).
+An Administrator can export an organisation's metamodel to a file and import one (stories 1.15 and 1.16), from **Settings** > **Metamodel** > **Import and export**. Files are JSON or YAML and have the same content either way. Their fixed text is in English whatever language the app is shown in (19.5).
 
-More models, contributed by Flow's users, are in [flow-ea/flow-models](https://github.com/flow-ea/flow-models), along with a copy of the schema below and a check to run on a new model.
+Flow has no built-in metamodels. Ready-made ones, contributed by Flow's users, are in [flow-ea/flow-models](https://github.com/flow-ea/flow-models), along with a copy of the schema below and a check to run on a new model.
 
 [`metamodel.schema.json`](metamodel.schema.json) is a JSON Schema (draft 07) for the file. It is generated from `metamodelDocument` in `packages/shared/src/document.ts`, which is what the API checks a file against, so the two cannot drift: a test in `packages/shared` fails if the file is out of date. After changing the format, run `npm run schema -w @flow-ea/shared` to write it again.
 
@@ -63,8 +63,6 @@ Importing never deletes anything. The file is matched by name against the organi
 Something the file names but the organisation lacks is added. Something both have takes the file's settings, such as its colour, cardinality or whether an attribute is required, and a setting the file leaves out goes back to its default. The exception is a relationship type's `containment`: left out, it keeps what it is. Lists only grow: an item keeps the attributes, statuses, select options, diagram type object types and switched-off root items that the file leaves out, and gains those it adds. Names are kept as the organisation has them, so a file cannot rename an item, except the root.
 
 Before anything changes, the app shows what would be added and updated, and which settings change. The preview tries the import with every rule the real one meets, then undoes it, so it also gives the reason a file would be refused. That reason may come from the model rather than the file, such as an attribute that holds values not being able to change type, or a type with objects not being able to change parent. All of a file applies in one transaction, or none of it does.
-
-Applying a built-in template (1.15) is stricter: it is refused if it names an object type or diagram type the organisation already has.
 
 ## The API
 

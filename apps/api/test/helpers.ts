@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import type { Account, Accounts } from '../src/accounts.js';
 import { buildApp, type Identity } from '../src/app.js';
 import type { Db } from '../src/db.js';
 import { startEmbedded } from '../src/embedded.js';
 import { migrate } from '../src/migrate.js';
+import type { ModelLibrary } from '../src/modelLibrary.js';
 
 const HOST = process.env.TEST_DB_HOST ?? '127.0.0.1:5433';
 const SUPERUSER = process.env.TEST_DB_SUPERUSER_PASSWORD ?? 'postgres-dev';
@@ -60,7 +62,7 @@ export function fakeAccounts() {
 }
 
 /** Runs the same tests on either database: real Postgres by default, or TEST_DB=embedded for PGlite. */
-export async function startTestApp(opts: { openOrgCreation?: boolean; accounts?: boolean; sso?: boolean } = {}) {
+export async function startTestApp(opts: { openOrgCreation?: boolean; accounts?: boolean; sso?: boolean; modelLibrary?: ModelLibrary } = {}) {
   const { pool, workerPool, stop: stopDatabase } = process.env.TEST_DB === 'embedded' ? await startEmbedded() : await openPostgres();
 
   // Tokens in tests are just the user's name. Real token checks are covered by the stack smoke test.
@@ -98,6 +100,8 @@ export async function startTestApp(opts: { openOrgCreation?: boolean; accounts?:
     openOrgCreation: opts.openOrgCreation ?? true, accounts: opts.accounts === false ? null : accounts.accounts,
     // A company provider is connected unless a test asks otherwise. It changes nothing until an organisation uses it (15.15).
     sso: opts.sso === false ? null : { alias: 'company', name: 'Company' },
+    // No model library unless a test gives one (1.26), so that no test reaches GitHub.
+    modelLibrary: opts.modelLibrary ?? null,
   });
   await app.ready();
 
@@ -141,6 +145,12 @@ export async function seedOrg(t: TestApp, prefix = '') {
   }
   const ws = (await admin.post(`/api/orgs/${org}/workspaces`, { name: 'Main' })).body.id as string;
   return { org, ws, admin, architect, viewer, billing, M: `/api/orgs/${org}/metamodel`, W: `/api/orgs/${org}/workspaces/${ws}` };
+}
+
+/** Imports a copy of a model from flow-ea/flow-models (packages/shared/fixtures), as an Administrator would a file. */
+export async function importModel(client: { post: (path: string, body?: unknown) => Promise<{ status: number; body: any }> }, M: string, name: 'enterprise-basics' | 'leanix-v4') {
+  const content = readFileSync(new URL(`../../../packages/shared/fixtures/${name}.json`, import.meta.url), 'utf8');
+  return client.post(`${M}/import`, { format: 'json', content });
 }
 
 export const ok = <T extends { status: number; body: any }>(r: T, status = 200): any => {

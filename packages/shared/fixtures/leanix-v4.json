@@ -1,0 +1,1222 @@
+{
+  "schemaVersion": 1,
+  "root": {
+    "name": "Object",
+    "pluralName": "Objects",
+    "description": "",
+    "attributes": [
+      {
+        "name": "Description",
+        "type": "long_text",
+        "required": false,
+        "unique": false,
+        "options": [],
+        "key": "description"
+      },
+      {
+        "name": "LeanIX fact sheet",
+        "type": "url",
+        "required": false,
+        "unique": false,
+        "options": [],
+        "key": "leanix_fact_sheet"
+      }
+    ],
+    "statuses": []
+  },
+  "objectTypes": [
+    {
+      "name": "Objective",
+      "pluralName": "Objectives",
+      "description": "A goal the organisation aims to achieve, which drives initiatives to improve business capabilities and transform the IT landscape.",
+      "icon": "file",
+      "colour": "#c7527d",
+      "shape": "rounded",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Platform",
+      "pluralName": "Platforms",
+      "description": "A grouping of business capabilities, applications and technologies that provide common functionality.",
+      "icon": "layers",
+      "colour": "#027446",
+      "shape": "rounded",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Initiative",
+      "pluralName": "Initiatives",
+      "description": "A planned project or programme that affects the enterprise architecture and aims at specific goals.",
+      "icon": "workflow",
+      "colour": "#33cc58",
+      "shape": "rounded",
+      "attributes": [],
+      "statuses": [
+        {
+          "name": "Plan",
+          "colour": "#6b7280"
+        },
+        {
+          "name": "Phase In",
+          "colour": "#2563eb"
+        },
+        {
+          "name": "Active",
+          "colour": "#16a34a"
+        },
+        {
+          "name": "Phase Out",
+          "colour": "#d97706"
+        },
+        {
+          "name": "End of Life",
+          "colour": "#dc2626"
+        }
+      ]
+    },
+    {
+      "name": "Idea",
+      "pluralName": "Ideas",
+      "description": "",
+      "icon": "workflow",
+      "colour": "#33cc58",
+      "shape": "rounded",
+      "parent": "Initiative",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Program",
+      "pluralName": "Programs",
+      "description": "",
+      "icon": "workflow",
+      "colour": "#33cc58",
+      "shape": "rounded",
+      "parent": "Initiative",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Project",
+      "pluralName": "Projects",
+      "description": "",
+      "icon": "workflow",
+      "colour": "#33cc58",
+      "shape": "rounded",
+      "parent": "Initiative",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Epic",
+      "pluralName": "Epics",
+      "description": "",
+      "icon": "workflow",
+      "colour": "#33cc58",
+      "shape": "rounded",
+      "parent": "Initiative",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Organization",
+      "pluralName": "Organizations",
+      "description": "The hierarchical business architecture: departments and teams.",
+      "icon": "users",
+      "colour": "#2889ff",
+      "shape": "rounded",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Business Unit",
+      "pluralName": "Business Units",
+      "description": "",
+      "icon": "users",
+      "colour": "#2889ff",
+      "shape": "rounded",
+      "parent": "Organization",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Region",
+      "pluralName": "Regions",
+      "description": "",
+      "icon": "users",
+      "colour": "#2889ff",
+      "shape": "rounded",
+      "parent": "Organization",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Legal Entity",
+      "pluralName": "Legal Entities",
+      "description": "",
+      "icon": "users",
+      "colour": "#2889ff",
+      "shape": "rounded",
+      "parent": "Organization",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Team",
+      "pluralName": "Teams",
+      "description": "",
+      "icon": "users",
+      "colour": "#2889ff",
+      "shape": "rounded",
+      "parent": "Organization",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Customer",
+      "pluralName": "Customers",
+      "description": "",
+      "icon": "users",
+      "colour": "#2889ff",
+      "shape": "rounded",
+      "parent": "Organization",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Business Capability",
+      "pluralName": "Business Capabilities",
+      "description": "What applications do to support business goals. Also called a domain.",
+      "icon": "layers",
+      "colour": "#003399",
+      "shape": "rounded",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Business Context",
+      "pluralName": "Business Contexts",
+      "description": "A specific activity the organisation performs to achieve its business goals.",
+      "icon": "workflow",
+      "colour": "#fe6690",
+      "shape": "rounded",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Value Stream",
+      "pluralName": "Value Streams",
+      "description": "",
+      "icon": "workflow",
+      "colour": "#fe6690",
+      "shape": "rounded",
+      "parent": "Business Context",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Customer Journey",
+      "pluralName": "Customer Journeys",
+      "description": "",
+      "icon": "workflow",
+      "colour": "#fe6690",
+      "shape": "rounded",
+      "parent": "Business Context",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Process",
+      "pluralName": "Processes",
+      "description": "",
+      "icon": "workflow",
+      "colour": "#fe6690",
+      "shape": "rounded",
+      "parent": "Business Context",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Business Product",
+      "pluralName": "Business Products",
+      "description": "",
+      "icon": "workflow",
+      "colour": "#fe6690",
+      "shape": "rounded",
+      "parent": "Business Context",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Data Object",
+      "pluralName": "Data Objects",
+      "description": "General data that specific applications process and exchange.",
+      "icon": "database",
+      "colour": "#774fcc",
+      "shape": "rounded",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Application",
+      "pluralName": "Applications",
+      "description": "A software system that processes or analyses business data. The central entity, linking business and IT.",
+      "icon": "app",
+      "colour": "#0f7eb5",
+      "shape": "rounded",
+      "attributes": [],
+      "statuses": [
+        {
+          "name": "Plan",
+          "colour": "#6b7280"
+        },
+        {
+          "name": "Phase In",
+          "colour": "#2563eb"
+        },
+        {
+          "name": "Active",
+          "colour": "#16a34a"
+        },
+        {
+          "name": "Phase Out",
+          "colour": "#d97706"
+        },
+        {
+          "name": "End of Life",
+          "colour": "#dc2626"
+        }
+      ]
+    },
+    {
+      "name": "Business Application",
+      "pluralName": "Business Applications",
+      "description": "",
+      "icon": "app",
+      "colour": "#0f7eb5",
+      "shape": "rounded",
+      "parent": "Application",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Microservice",
+      "pluralName": "Microservices",
+      "description": "",
+      "icon": "app",
+      "colour": "#0f7eb5",
+      "shape": "rounded",
+      "parent": "Application",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Interface",
+      "pluralName": "Interfaces",
+      "description": "A connection between applications, showing how data is exchanged.",
+      "icon": "network",
+      "colour": "#02afa4",
+      "shape": "rounded",
+      "connector": {
+        "provider": "provides",
+        "consumer": "consumes"
+      },
+      "attributes": [],
+      "statuses": [
+        {
+          "name": "Plan",
+          "colour": "#6b7280"
+        },
+        {
+          "name": "Phase In",
+          "colour": "#2563eb"
+        },
+        {
+          "name": "Active",
+          "colour": "#16a34a"
+        },
+        {
+          "name": "Phase Out",
+          "colour": "#d97706"
+        },
+        {
+          "name": "End of Life",
+          "colour": "#dc2626"
+        }
+      ]
+    },
+    {
+      "name": "Logical Interface",
+      "pluralName": "Logical Interfaces",
+      "description": "",
+      "icon": "network",
+      "colour": "#02afa4",
+      "shape": "rounded",
+      "parent": "Interface",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "API",
+      "pluralName": "APIs",
+      "description": "",
+      "icon": "network",
+      "colour": "#02afa4",
+      "shape": "rounded",
+      "parent": "Interface",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Provider",
+      "pluralName": "Providers",
+      "description": "A company or entity that supplies IT solutions, services or technologies.",
+      "icon": "building",
+      "colour": "#ffa31f",
+      "shape": "rounded",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "IT Component",
+      "pluralName": "IT Components",
+      "description": "Technology or a service that applications depend on, used to model operating costs and technological risk.",
+      "icon": "server",
+      "colour": "#d29270",
+      "shape": "rounded",
+      "attributes": [],
+      "statuses": [
+        {
+          "name": "Plan",
+          "colour": "#6b7280"
+        },
+        {
+          "name": "Phase In",
+          "colour": "#2563eb"
+        },
+        {
+          "name": "Active",
+          "colour": "#16a34a"
+        },
+        {
+          "name": "Phase Out",
+          "colour": "#d97706"
+        },
+        {
+          "name": "End of Life",
+          "colour": "#dc2626"
+        }
+      ]
+    },
+    {
+      "name": "SaaS",
+      "pluralName": "SaaS",
+      "description": "",
+      "icon": "server",
+      "colour": "#d29270",
+      "shape": "rounded",
+      "parent": "IT Component",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "PaaS",
+      "pluralName": "PaaS",
+      "description": "",
+      "icon": "server",
+      "colour": "#d29270",
+      "shape": "rounded",
+      "parent": "IT Component",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "IaaS",
+      "pluralName": "IaaS",
+      "description": "",
+      "icon": "server",
+      "colour": "#d29270",
+      "shape": "rounded",
+      "parent": "IT Component",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Software",
+      "pluralName": "Software",
+      "description": "",
+      "icon": "server",
+      "colour": "#d29270",
+      "shape": "rounded",
+      "parent": "IT Component",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Hardware",
+      "pluralName": "Hardware",
+      "description": "",
+      "icon": "server",
+      "colour": "#d29270",
+      "shape": "rounded",
+      "parent": "IT Component",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Service",
+      "pluralName": "Services",
+      "description": "",
+      "icon": "server",
+      "colour": "#d29270",
+      "shape": "rounded",
+      "parent": "IT Component",
+      "attributes": [],
+      "statuses": []
+    },
+    {
+      "name": "Tech Category",
+      "pluralName": "Tech Categories",
+      "description": "A category of technology that groups IT components.",
+      "icon": "cpu",
+      "colour": "#a6566d",
+      "shape": "rounded",
+      "attributes": [],
+      "statuses": []
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "name": "improves",
+      "inverseName": "is improved by",
+      "description": "",
+      "source": "Objective",
+      "target": "Business Capability",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "supports",
+      "inverseName": "is supported by",
+      "description": "",
+      "source": "Platform",
+      "target": "Objective",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "runs",
+      "inverseName": "runs on",
+      "description": "",
+      "source": "Platform",
+      "target": "Application",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "supports",
+      "inverseName": "is supported by",
+      "description": "",
+      "source": "Initiative",
+      "target": "Objective",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "improves",
+      "inverseName": "is improved by",
+      "description": "",
+      "source": "Initiative",
+      "target": "Business Capability",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "affects",
+      "inverseName": "is affected by",
+      "description": "",
+      "source": "Initiative",
+      "target": "Platform",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "affects",
+      "inverseName": "is affected by",
+      "description": "",
+      "source": "Initiative",
+      "target": "Business Context",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "affects",
+      "inverseName": "is affected by",
+      "description": "",
+      "source": "Initiative",
+      "target": "Application",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "affects",
+      "inverseName": "is affected by",
+      "description": "",
+      "source": "Initiative",
+      "target": "Interface",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "affects",
+      "inverseName": "is affected by",
+      "description": "",
+      "source": "Initiative",
+      "target": "Data Object",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "affects",
+      "inverseName": "is affected by",
+      "description": "",
+      "source": "Initiative",
+      "target": "IT Component",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "affects",
+      "inverseName": "is affected by",
+      "description": "",
+      "source": "Initiative",
+      "target": "Tech Category",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "owns",
+      "inverseName": "is owned by",
+      "description": "",
+      "source": "Organization",
+      "target": "Objective",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "owns",
+      "inverseName": "is owned by",
+      "description": "",
+      "source": "Organization",
+      "target": "Initiative",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "owns",
+      "inverseName": "is owned by",
+      "description": "",
+      "source": "Organization",
+      "target": "Business Context",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "owns",
+      "inverseName": "is owned by",
+      "description": "",
+      "source": "Organization",
+      "target": "IT Component",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "uses",
+      "inverseName": "is used by",
+      "description": "",
+      "source": "Organization",
+      "target": "Application",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "supports",
+      "inverseName": "is supported by",
+      "description": "",
+      "source": "Business Capability",
+      "target": "Platform",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is associated with",
+      "inverseName": "is associated with",
+      "description": "",
+      "source": "Business Context",
+      "target": "Business Capability",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "supports",
+      "inverseName": "is supported by",
+      "description": "",
+      "source": "Application",
+      "target": "Business Capability",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "supports",
+      "inverseName": "is supported by",
+      "description": "",
+      "source": "Application",
+      "target": "Business Context",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "provides",
+      "inverseName": "is provided by",
+      "description": "",
+      "source": "Application",
+      "target": "Interface",
+      "direction": "directed",
+      "cardinality": "one_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "consumes",
+      "inverseName": "is consumed by",
+      "description": "",
+      "source": "Application",
+      "target": "Interface",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "CRUD",
+      "inverseName": "is handled by",
+      "description": "",
+      "source": "Application",
+      "target": "Data Object",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": [
+        {
+          "name": "Usage",
+          "type": "multi_select",
+          "required": false,
+          "unique": false,
+          "options": [
+            "Create",
+            "Read",
+            "Update",
+            "Delete"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "uses",
+      "inverseName": "is used by",
+      "description": "",
+      "source": "Application",
+      "target": "IT Component",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": [
+        {
+          "name": "Total annual cost",
+          "type": "number",
+          "required": false,
+          "unique": false,
+          "options": []
+        }
+      ]
+    },
+    {
+      "name": "supports",
+      "inverseName": "is supported by",
+      "description": "",
+      "source": "Microservice",
+      "target": "Business Application",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "owns",
+      "inverseName": "is owned by",
+      "description": "",
+      "source": "Team",
+      "target": "Microservice",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "transfers",
+      "inverseName": "is transferred by",
+      "description": "",
+      "source": "Interface",
+      "target": "Data Object",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "uses",
+      "inverseName": "is used by",
+      "description": "",
+      "source": "Interface",
+      "target": "IT Component",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "belongs to",
+      "inverseName": "groups",
+      "description": "",
+      "source": "IT Component",
+      "target": "Tech Category",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "implements",
+      "inverseName": "is implemented by",
+      "description": "",
+      "source": "IT Component",
+      "target": "Platform",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "supports",
+      "inverseName": "is supported by",
+      "description": "",
+      "source": "Provider",
+      "target": "Initiative",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "offers",
+      "inverseName": "is offered by",
+      "description": "",
+      "source": "Provider",
+      "target": "IT Component",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": false,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "Objective",
+      "target": "Objective",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "Platform",
+      "target": "Platform",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "Initiative",
+      "target": "Initiative",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "Organization",
+      "target": "Organization",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "Business Capability",
+      "target": "Business Capability",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "Business Context",
+      "target": "Business Context",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "Data Object",
+      "target": "Data Object",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "Application",
+      "target": "Application",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "Interface",
+      "target": "Interface",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "Provider",
+      "target": "Provider",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "IT Component",
+      "target": "IT Component",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    },
+    {
+      "name": "is parent of",
+      "inverseName": "is child of",
+      "description": "",
+      "source": "Tech Category",
+      "target": "Tech Category",
+      "direction": "directed",
+      "cardinality": "many_to_many",
+      "lineStyle": "solid",
+      "containment": true,
+      "dataModel": false,
+      "bundle": false,
+      "attributes": []
+    }
+  ],
+  "diagramTypes": [
+    {
+      "name": "Enterprise overview",
+      "description": "Every fact sheet type and how they connect, across all four layers.",
+      "renderer": "graph",
+      "defaultLayout": "layered",
+      "showLegend": true,
+      "objectTypes": [
+        "Objective",
+        "Platform",
+        "Initiative",
+        "Organization",
+        "Business Capability",
+        "Business Context",
+        "Data Object",
+        "Application",
+        "Interface",
+        "Provider",
+        "IT Component",
+        "Tech Category"
+      ]
+    },
+    {
+      "name": "Business capability map",
+      "description": "Which applications support each capability and business context, and who uses them.",
+      "renderer": "graph",
+      "defaultLayout": "grid",
+      "showLegend": true,
+      "objectTypes": [
+        "Organization",
+        "Business Capability",
+        "Business Context",
+        "Application"
+      ]
+    },
+    {
+      "name": "Application and data flow",
+      "description": "How applications exchange data through interfaces.",
+      "renderer": "graph",
+      "defaultLayout": "layered",
+      "showLegend": true,
+      "objectTypes": [
+        "Application",
+        "Interface",
+        "Data Object"
+      ]
+    },
+    {
+      "name": "Technology stack",
+      "description": "What applications and interfaces depend on, how it is categorised, and who provides it.",
+      "renderer": "graph",
+      "defaultLayout": "layered",
+      "showLegend": true,
+      "objectTypes": [
+        "Application",
+        "Interface",
+        "IT Component",
+        "Tech Category",
+        "Provider"
+      ]
+    },
+    {
+      "name": "Transformation roadmap",
+      "description": "Which objectives and initiatives change which parts of the architecture.",
+      "renderer": "graph",
+      "defaultLayout": "layered",
+      "showLegend": true,
+      "objectTypes": [
+        "Objective",
+        "Initiative",
+        "Platform",
+        "Organization",
+        "Provider",
+        "Business Capability",
+        "Business Context",
+        "Application"
+      ]
+    }
+  ]
+}

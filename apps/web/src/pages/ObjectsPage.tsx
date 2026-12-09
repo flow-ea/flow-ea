@@ -283,7 +283,7 @@ export function ObjectsPage({ picker }: { picker?: Picker } = {}) {
   if (!workspace) return <p>{tr('There are no workspaces yet. An Administrator can create one in Settings.')}</p>;
   const creatingType = creating ? typeOf(creating) : undefined;
   if (mm.isSuccess && types.length === 0) {
-    return <p><Trans i18nKey="The metamodel has no object types yet. An Administrator can define them, or start from a template, in <a>Metamodel</a>." components={{ a: <Link to="/settings/metamodel" /> }} /></p>;
+    return <p><Trans i18nKey="The metamodel has no object types yet. An Administrator can define them, or import them from a file, in <a>Metamodel</a>." components={{ a: <Link to="/settings/metamodel" /> }} /></p>;
   }
   const columns = (type?.attributes ?? []).filter((d) => d.type !== 'long_text').slice(0, 6);
   const listed = choice.types ? types.filter((t) => choice.types!.has(t.id)) : types;

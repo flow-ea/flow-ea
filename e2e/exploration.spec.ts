@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { apiFor, card, dragBy, saved, seed, signIn, token, WEB, type Seed } from './helpers';
+import { apiFor, card, dragBy, saved, seed, signIn, token, WEB, type Seed, importModel, modelFile } from './helpers';
 
 let s: Seed;
 const extra = { capability: '', saas: '', lifecycle: { live: '', retired: '' } };
@@ -1099,7 +1099,7 @@ test('1.16: an Administrator previews a metamodel file, sees what it adds and ch
   await page.reload();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Metamodel' }).click();
-  await page.getByRole('link', { name: 'Templates and files' }).click();
+  await page.getByRole('link', { name: 'Import and export' }).click();
   await expect(page.getByRole('heading', { name: 'Import and export' })).toBeVisible();
 
   const file = JSON.stringify({
@@ -1121,7 +1121,7 @@ test('1.16: an Administrator previews a metamodel file, sees what it adds and ch
   await page.context().close();
 });
 
-test('1.15: an Administrator chooses between the starter templates, and LeanIX v4 can be drawn straight away', async ({ browser }) => {
+test('1.15: an Administrator is pointed to flow-models, imports LeanIX v4 from it, and can draw straight away', async ({ browser }) => {
   const name = `Lx${Date.now()}`;
   const org = (await s.admin.post('/orgs', { name })).id as string;
   const ws = (await s.admin.post(`/orgs/${org}/workspaces`, { name: 'Main' })).id as string;
@@ -1131,13 +1131,14 @@ test('1.15: an Administrator chooses between the starter templates, and LeanIX v
   await page.reload();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Metamodel' }).click();
-  await expect(page.getByRole('button', { name: 'Use template: Enterprise basics' })).toBeVisible();
-  await page.getByRole('button', { name: 'Use template: LeanIX v4' }).click();
+  // An empty metamodel opens on import and export, which has no templates and links to flow-models.
+  await expect(page.getByRole('heading', { name: 'Import and export' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Use template/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'flow-ea/flow-models' })).toHaveAttribute('href', 'https://github.com/flow-ea/flow-models');
+  // A file downloaded from it imports too.
+  await page.locator('input[type=file]').setInputFiles({ name: 'leanix-v4.json', mimeType: 'application/json', buffer: Buffer.from(modelFile('leanix-v4')) });
+  await page.getByRole('region', { name: 'Changes from leanix-v4.json' }).getByRole('button', { name: 'Import these changes' }).click();
   await expect(page.getByRole('link', { name: /IT Component/ }).first()).toBeVisible();
-
-  await page.getByRole('link', { name: 'Templates and files' }).click();
-  await page.getByRole('button', { name: 'Use template: Enterprise basics' }).click();
-  await expect(page.getByRole('alert').first()).toContainText('Nothing was imported');
 
   const metamodel = await s.admin.get(`/orgs/${org}/metamodel`);
   const overview = metamodel.diagramTypes.find((t: any) => t.name === 'Enterprise overview').id as string;
@@ -1163,7 +1164,7 @@ test('1.18: a large metamodel is worked through one type at a time', async ({ br
   const org = (await s.admin.post('/orgs', { name })).id as string;
   const M = `/orgs/${org}/metamodel`;
   await s.admin.post(`/orgs/${org}/workspaces`, { name: 'Main' });
-  await s.admin.post(`${M}/templates/leanix-v4`);
+  await importModel(s.admin, org, 'leanix-v4');
   const m = await s.admin.get(M);
   const nav = (p: Page) => p.getByRole('navigation', { name: 'Metamodel' });
 
@@ -1240,7 +1241,7 @@ test('15.5: an Administrator must enter their password and type the name to rese
   const name = `Reset${Date.now()}`;
   const org = (await s.admin.post('/orgs', { name })).id as string;
   const ws = (await s.admin.post(`/orgs/${org}/workspaces`, { name: 'Main' })).id as string;
-  await s.admin.post(`/orgs/${org}/metamodel/templates/enterprise-basics`);
+  await importModel(s.admin, org, 'enterprise-basics');
   await s.admin.post(`/orgs/${org}/members`, { email: 'architect@example.com', roles: ['architect'] });
   const m = await s.admin.get(`/orgs/${org}/metamodel`);
   await s.admin.post(`/orgs/${org}/workspaces/${ws}/objects`, { objectTypeId: m.objectTypes[0].id, name: 'Keep me?' });
@@ -1310,9 +1311,15 @@ test('N10: a new user reaches a first object and relationship from the guided pa
   await page.getByRole('button', { name: 'Create workspace' }).click();
   await page.getByRole('link', { name: 'Overview' }).click();
   await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible();
-  await page.getByRole('link', { name: 'Choose a template' }).click();
-  const useTemplate = page.getByRole('button', { name: /^Use template/ }).first();
-  await useTemplate.click();
+  // 1.26: the ready-made metamodels are listed, and one imports without a file.
+  await page.getByRole('link', { name: 'Import a metamodel' }).click();
+  const library = page.getByRole('region', { name: 'From flow-models' });
+  await expect(library.getByRole('listitem')).toHaveCount(2);
+  await expect(library.getByRole('listitem').filter({ hasText: 'LeanIX v4' })).toContainText('35 object types · 45 relationship types · 5 diagram types');
+  await library.getByRole('button', { name: 'Preview Enterprise basics' }).click();
+  const review = page.getByRole('region', { name: 'Changes from Enterprise basics' });
+  await expect(review.getByRole('row', { name: /Object type.*Application/ })).toBeVisible();
+  await review.getByRole('button', { name: 'Import these changes' }).click();
   await expect(page.getByRole('link', { name: /Application/ }).first()).toBeVisible();
   await page.getByRole('link', { name: 'Overview' }).click();
   await page.getByRole('link', { name: 'Add your first object' }).click();

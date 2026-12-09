@@ -7,6 +7,7 @@ import { loadConfig } from './config.js';
 import { redpandaSink } from './redpanda.js';
 import { startImportWorker } from './repo/imports.js';
 import { startWorker, type EventSink } from './worker.js';
+import { modelLibrary } from './modelLibrary.js';
 
 const config = loadConfig();
 
@@ -34,6 +35,7 @@ const app = buildApp({
   accounts: config.accounts ? keycloakAccounts(config.accounts) : null,
   openOrgCreation: config.openOrgCreation,
   sso: config.sso,
+  modelLibrary: config.modelLibraryUrl ? modelLibrary(config.modelLibraryUrl) : null,
 });
 
 if (!config.accounts) app.log.warn('KEYCLOAK_ADMIN_CLIENT_SECRET is not set, so Administrators can add only people who have already signed in');

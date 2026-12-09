@@ -6,9 +6,8 @@ import type { Metamodel } from './metamodel.js';
  * fact sheet types, and subtypes inherit them. The fixed keys are how an import finds them, and
  * the link is also how a later import recognises an object it brought in before.
  */
-/** The template that brings LeanIX into an organisation. Until it is applied, nothing mentions LeanIX (12.8). */
-export const LEANIX_TEMPLATE = 'leanix-v4';
-export const usesLeanix = (m: Pick<Metamodel, 'templates'> | undefined): boolean => !!m?.templates?.includes(LEANIX_TEMPLATE);
+/** Whether an Administrator has turned the LeanIX connector on. Until then, only its switch in Settings mentions LeanIX (12.8). */
+export const usesLeanix = (m: Pick<Metamodel, 'leanix'> | undefined): boolean => !!m?.leanix;
 
 export const LEANIX_LINK_ATTRIBUTE = { key: 'leanix_fact_sheet', name: 'LeanIX fact sheet', type: 'url' } as const;
 export const LEANIX_DESCRIPTION_ATTRIBUTE = { key: 'description', name: 'Description', type: 'long_text' } as const;

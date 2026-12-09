@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GOVERNANCE_INSTRUCTIONS } from '../src/agent/prompt.js';
 import { processRun, type AgentApi } from '../src/agent/worker.js';
 import { startFakeMcp } from './fakeMcp.js';
-import { ok, seedOrg, startTestApp, type TestApp } from './helpers.js';
+import { ok, seedOrg, startTestApp, type TestApp, importModel } from './helpers.js';
 
 let t: TestApp;
 let wiki: Awaited<ReturnType<typeof startFakeMcp>>;
@@ -28,7 +28,7 @@ async function setup(prefix: string, o: { aiOn?: boolean } = {}) {
     await client.get('/api/me');
     ok(await s.admin.post(`${O}/members`, { email: `${prefix}${who}@example.com`, roles }), 201);
   }
-  ok(await s.admin.post(`${s.M}/templates/enterprise-basics`), 201);
+  ok(await importModel(s.admin, s.M, 'enterprise-basics'), 201);
   const m = ok(await s.admin.get(s.M));
   const typeId = (n: string) => m.objectTypes.find((x: any) => x.name === n).id as string;
   const app = typeId('Application');
