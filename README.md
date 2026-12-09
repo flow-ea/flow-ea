@@ -1,6 +1,6 @@
 # Flow
 
-An enterprise architecture modelling tool with no built-in notation. See `docs/requirements.md`, `docs/architecture.md` and `docs/phased-plan.md`. To install, back up, restore or upgrade it, see `docs/operations.md`. To use it, see `docs/user-manual.md`.
+An enterprise architecture modelling tool with no built-in notation. See `docs/requirements.md`, `docs/architecture.md` and `docs/phased-plan.md`. To install, back up, restore or upgrade it, see `docs/operations.md`. To use it, see `docs/user-manual.md`. Ready-made metamodels to import are in [flow-ea/flow-models](https://github.com/flow-ea/flow-models).
 
 ## Run it
 

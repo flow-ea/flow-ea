@@ -2,6 +2,8 @@
 
 An Administrator can export an organisation's metamodel to a file and import one (stories 1.15 and 1.16), from **Settings** > **Metamodel** > **Templates and files** > **Import and export**. Files are JSON or YAML and have the same content either way. Their fixed text is in English whatever language the app is shown in (19.5).
 
+More models, contributed by Flow's users, are in [flow-ea/flow-models](https://github.com/flow-ea/flow-models), along with a copy of the schema below and a check to run on a new model.
+
 [`metamodel.schema.json`](metamodel.schema.json) is a JSON Schema (draft 07) for the file. It is generated from `metamodelDocument` in `packages/shared/src/document.ts`, which is what the API checks a file against, so the two cannot drift: a test in `packages/shared` fails if the file is out of date. After changing the format, run `npm run schema -w @flow-ea/shared` to write it again.
 
 ## What a file holds
