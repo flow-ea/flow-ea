@@ -185,8 +185,8 @@ export interface DiagramType {
 }
 export interface Metamodel {
   revision: number;
-  /** The keys of the templates applied to it, such as leanix-v4. */
-  templates: string[];
+  /** Whether an Administrator has turned the LeanIX connector on in Settings. Until then nothing else mentions LeanIX (12.8, 15.6). */
+  leanix: boolean;
   /** The root type (1.23). Abstract, so it is not among objectTypes, and appears only on the Metamodel page. */
   root: ObjectType;
   objectTypes: ObjectType[];

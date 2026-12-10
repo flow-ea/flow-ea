@@ -30,7 +30,7 @@ describe('1.18: where a link into the metamodel lands', () => {
     expect(resolveSelection(m, `#${DIAGRAM_TYPES}`)).toEqual({ view: 'diagrams', focusId: null });
     expect(resolveSelection(m, `#${FILES}`)).toEqual({ view: 'files' });
   });
-  it('falls back to the first top-level type, or to the templates when there are none', () => {
+  it('falls back to the first top-level type, or to import and export when there are none', () => {
     expect(resolveSelection(m, '')).toEqual(on('App'));
     expect(resolveSelection(m, '#gone')).toEqual(on('App'));
     expect(resolveSelection({ ...m, objectTypes: [] }, '')).toEqual({ view: 'files' });

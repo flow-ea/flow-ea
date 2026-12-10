@@ -2,7 +2,7 @@ import { lineageOf, objectTypeOf, rootExclusionsOf, type Cardinality, type Diagr
 
 /** Addresses for the two views that are not a type. Anything else in the URL's hash is an item's id. */
 export const DIAGRAM_TYPES = 'diagram-types';
-export const FILES = 'templates-and-files';
+export const FILES = 'import-and-export';
 
 export type Selection =
   | { view: 'type'; typeId: string; focusId: string | null; relationshipId: string | null }
@@ -14,7 +14,7 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 /**
  * What the page shows for a URL's hash (1.18). Links from search name attributes, relationship types
  * and so on, which open on the type they belong to. An unknown hash, such as a type just deleted,
- * falls back to the first type, or to the templates when there are none.
+ * falls back to the first type, or to import and export when there are none.
  */
 export function resolveSelection(m: Metamodel, hash: string): Selection {
   const id = hash.replace(/^#/, '');

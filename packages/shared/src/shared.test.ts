@@ -1,7 +1,8 @@
 import { leanixMetamodelGaps, normaliseLeanixUrl } from './connectors.js';
 import { aroundBox, planMerge, boundarySize, centreWithin, diagramSettings, drawnBoundary, drawnParentId, hierarchicalRelationshipTypes, hierarchyPositions, hierarchyRootTypeIds, insideBox, subjectChildIds, walkHierarchy, type HierarchyChild } from './index.js';
 import { describe, expect, it } from 'vitest';
-import { attributeInput, carriesChange, coerceAttributeValue, connectorChoices, connectorIssues, connectorOf, connectorReachableTypeIds, relationshipTypeOf, connectableTypeIds, relationshipTypesBetweenAllowed, canContain, endFits, familyAtEnd, isKindOf, rootExclusionsOf, containerTypeIds, containmentChoices, containmentRelationship, dataModelEnds, dataModelSentences, subjectRelationshipChoices, csvCell, csvRow, familyOf, lineageOf, linksCell, metamodelDocument, objectLink, parseCsv, parseLinksCell, placeableTypeIds, relationshipTypeReach, rootOf, slugify, TEMPLATES, validateAttributes, type AttributeDef } from './index.js';
+import { model, MODEL_NAMES } from '../fixtures/models.js';
+import { attributeInput, carriesChange, coerceAttributeValue, connectorChoices, connectorIssues, connectorOf, connectorReachableTypeIds, relationshipTypeOf, connectableTypeIds, relationshipTypesBetweenAllowed, canContain, endFits, familyAtEnd, isKindOf, rootExclusionsOf, containerTypeIds, containmentChoices, containmentRelationship, dataModelEnds, dataModelSentences, subjectRelationshipChoices, csvCell, csvRow, familyOf, lineageOf, linksCell, metamodelDocument, objectLink, parseCsv, parseLinksCell, placeableTypeIds, relationshipTypeReach, rootOf, slugify, validateAttributes, type AttributeDef } from './index.js';
 
 const def = (o: Partial<AttributeDef>): AttributeDef => ({
   id: 'x', key: 'k', name: 'Field', type: 'text', required: false, unique: false,
@@ -53,8 +54,8 @@ describe('attribute definitions', () => {
 });
 
 describe('metamodel document', () => {
-  it('accepts every built-in template', () => {
-    for (const t of Object.values(TEMPLATES)) expect(metamodelDocument.safeParse(t.document).success).toBe(true);
+  it('accepts the models from flow-models', () => {
+    for (const name of MODEL_NAMES) expect(metamodelDocument.safeParse(model(name)).success).toBe(true);
   });
   it('reports references to unknown types', () => {
     const r = metamodelDocument.safeParse({
@@ -286,15 +287,15 @@ describe('LeanIX rules (12.9, 15.6)', () => {
     expect(normaliseLeanixUrl('ftp://acme.leanix.net')).toBeNull();
     expect(normaliseLeanixUrl('')).toBeNull();
   });
-  it('finds the LeanIX v4 template suitable, and says what any other metamodel lacks', () => {
+  it('finds the LeanIX v4 model suitable, and says what any other metamodel lacks', () => {
     const named = (t: { name: string; attributes?: { key?: string | undefined; type: string }[] | undefined }) => ({ name: t.name, attributes: (t.attributes ?? []).map((a) => ({ key: a.key!, type: a.type })) });
-    // The template puts both attributes on the root type (1.23), which every fact sheet type inherits.
-    const doc = TEMPLATES['leanix-v4']!.document;
+    // The model puts both attributes on the root type (1.23), which every fact sheet type inherits.
+    const doc = model('leanix-v4');
     const rootAttributes = named({ name: 'root', attributes: doc.root!.attributes }).attributes;
     const leanix = doc.objectTypes.map(named).map((t) => ({ ...t, attributes: [...rootAttributes, ...t.attributes] }));
     expect(leanixMetamodelGaps({ objectTypes: leanix as never })).toEqual({ missingTypes: [], missingAttributes: [] });
     expect(doc.objectTypes.every((t) => t.attributes.length === 0)).toBe(true);
-    const basics = TEMPLATES['enterprise-basics']!.document.objectTypes.map(named);
+    const basics = model('enterprise-basics').objectTypes.map(named);
     expect(leanixMetamodelGaps({ objectTypes: basics as never }).missingTypes).toContain('IT Component');
   });
 });
@@ -388,8 +389,8 @@ describe('1.20: connector types', () => {
     expect([...connectorReachableTypeIds(m, { objectTypeIds: ['app', 'if'] }, 'app')]).toEqual(['app']);
   });
 
-  it('is named in a metamodel document, and the LeanIX template draws Interface this way', () => {
-    const doc = TEMPLATES['leanix-v4']!.document;
+  it('is named in a metamodel document, and the LeanIX v4 model draws Interface this way', () => {
+    const doc = model('leanix-v4');
     expect(doc.objectTypes.find((t) => t.name === 'Interface')?.connector).toEqual({ provider: 'provides', consumer: 'consumes' });
     const broken = metamodelDocument.safeParse({ ...doc, objectTypes: doc.objectTypes.map((t) => (t.name === 'Interface' ? { ...t, connector: { provider: 'nothing', consumer: 'consumes' } } : t)) });
     expect(broken.success).toBe(false);

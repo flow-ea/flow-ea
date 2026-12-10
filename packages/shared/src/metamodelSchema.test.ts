@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { metamodelDocument, metamodelDocumentAttribute, metamodelDocumentName, metamodelDocumentStatus } from './document.js';
-import { TEMPLATES } from './templates.js';
+import { model, MODEL_NAMES } from '../fixtures/models.js';
 
 /**
  * docs/metamodel.schema.json is generated from metamodelDocument, which is what the API checks a file
@@ -35,7 +35,7 @@ describe('the metamodel JSON Schema in docs', () => {
     expect(readFileSync(file, 'utf8'), 'Run npm run schema -w @flow-ea/shared').toBe(text);
   });
 
-  it('1.15: describes the shape of both built-in templates', async () => {
+  it('1.15: describes the shape of the models from flow-models', async () => {
     // A small validator for the parts of JSON Schema the file uses, so no validator library is needed.
     const schema = generate() as any;
     const resolve = (s: any): any => (s.$ref ? resolve(s.$ref.split('/').slice(1).reduce((o: any, k: string) => o[k], schema)) : s);
@@ -57,7 +57,7 @@ describe('the metamodel JSON Schema in docs', () => {
       }
       return [];
     };
-    for (const t of Object.values(TEMPLATES)) expect(check(schema, t.document, '$')).toEqual([]);
+    for (const name of MODEL_NAMES) expect(check(schema, model(name), '$')).toEqual([]);
     expect(check(schema, { schemaVersion: 1, objectTypes: [{ name: 'A' }] }, '$')).toEqual(['$.objectTypes[0].pluralName: missing']);
     expect(check(schema, { schemaVersion: 1, colour: 'red' }, '$')).toEqual(['$.colour: not allowed']);
   });

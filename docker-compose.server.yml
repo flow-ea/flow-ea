@@ -132,6 +132,8 @@ services:
       # The company's identity provider, once it is connected in Keycloak: its alias there, and the company's name (15.15).
       FLOW_EA_SSO_ALIAS: ${FLOW_EA_SSO_ALIAS:-}
       FLOW_EA_SSO_NAME: ${FLOW_EA_SSO_NAME:-}
+      # Where ready-made metamodels are read from (1.26). Without a colon, so that an empty value turns the library off.
+      FLOW_EA_MODELS_URL: ${FLOW_EA_MODELS_URL-https://raw.githubusercontent.com/flow-ea/flow-models/main/}
       # Sources send people back here after they sign in to them (14.26).
       PUBLIC_URL: ${FLOW_EA_URL}
     depends_on:

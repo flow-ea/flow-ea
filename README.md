@@ -37,7 +37,7 @@ The realm in `infra/keycloak/flow-ea-realm.json` seeds `admin`, `architect`, `vi
 
 1. Sign in as `admin` and create an organisation, which makes that user its Administrator.
 2. Have the other users sign in once, then add them by email in Settings.
-3. Create a workspace in Settings, and use a template in Metamodel to get started.
+3. Create a workspace in Settings, and import a metamodel from [flow-ea/flow-models](https://github.com/flow-ea/flow-models) in Metamodel to get started.
 
 This realm is for development only. Before any shared deployment, replace the seeded users and passwords, and turn off direct access grants on the `flow-ea-web` client.
 
@@ -64,7 +64,7 @@ To start again from an empty database, see `docs/operations.md`. Take a backup f
 
 | Path | Purpose |
 | --- | --- |
-| `packages/shared` | Metamodel schemas, attribute validation, roles and templates, used by both the API and the web app |
+| `packages/shared` | Metamodel schemas, attribute validation and roles, used by both the API and the web app |
 | `apps/api` | Fastify API, SQL migrations, and the publisher that sends outbox events to RedPanda |
 | `apps/web` | React web app |
 | `infra` | Postgres roles and the Keycloak realm |

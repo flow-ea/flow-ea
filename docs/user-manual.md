@@ -60,7 +60,7 @@ You can hold several roles at once, and may do whatever any of them allows. Your
 
 1. Sign in and create your organisation. This makes you its Administrator.
 2. In **Settings**, create a workspace.
-3. In **Metamodel**, use the **Enterprise basics** or **LeanIX v4** template, or define your own types. See [The metamodel](#10-the-metamodel-administrators).
+3. In **Metamodel**, choose a ready-made metamodel from [flow-ea/flow-models](https://github.com/flow-ea/flow-models) under **Import and export**, such as **Enterprise basics** or **LeanIX v4**, or define your own types. See [The metamodel](#10-the-metamodel-administrators).
 4. Ask each colleague to sign in once. Then add them by email under **Settings** > **Members**.
 
 ### Your first diagram
@@ -232,7 +232,7 @@ Or select a card, choose **Connect** from its toolbar, and pick the target.
 
 ### Connect through an interface
 
-Some types, such as Interface in the LeanIX v4 template, are drawn as lines rather than cards. An interface is still a full object with its own fact sheet, but on a diagram it's a line from the application that provides it to each application that consumes it.
+Some types, such as Interface in the LeanIX v4 model, are drawn as lines rather than cards. An interface is still a full object with its own fact sheet, but on a diagram it's a line from the application that provides it to each application that consumes it.
 
 Drag from one application to another to connect them. The dialog lists every way they can be connected, one click each: the ordinary relationships, which are drawn straight away, and the interface each way round, such as **CRM provides an Interface to ERP**. Choosing an interface takes you to a second step, which offers:
 
@@ -349,7 +349,7 @@ Limits and behaviour:
 
 ### Import from LeanIX (Administrators)
 
-First connect LeanIX in [Settings](#11-settings-administrators). The metamodel must also suit LeanIX: if it doesn't, **Import** says so and what is missing, and importing stays off. The **LeanIX v4** template has everything needed. A metamodel made from that template before it included the two attributes below can gain them with **Add the missing attributes**.
+First turn on **Use the LeanIX connector** and connect LeanIX in [Settings](#11-settings-administrators). The metamodel must also suit LeanIX: if it doesn't, **Import** says so and what is missing, and importing stays off. The **LeanIX v4** model from [flow-models](https://github.com/flow-ea/flow-models) has everything needed. A metamodel without the two attributes below can gain them with **Add the missing attributes**.
 
 1. Go to **Import**, and under **Import from LeanIX** choose **Read from LeanIX**. Nothing changes yet.
 2. Untick what you don't want. Objects are listed by type with subtypes beneath them, and relationships by the type they start from. Unticking a type includes its subtypes, and opening a row lets you choose individual items. **Find** searches a column. Anything the metamodel can't hold is listed at the bottom.
@@ -357,7 +357,7 @@ First connect LeanIX in [Settings](#11-settings-administrators). The metamodel m
 
 Each object gets its name, its **Description**, and its status from the fact sheet's current lifecycle phase. Its subtype comes from the fact sheet's category. Its **LeanIX fact sheet** attribute links to the source, and **Open** beside it takes you there. No other attributes are imported, and neither are fact sheets archived in LeanIX.
 
-A relationship can only be chosen while both of its objects are being imported. Unticking an object or a whole type removes the relationships that rely on it, and ticking it again brings them back. An object whose parent isn't being imported still imports, without that parent. With the **LeanIX v4** template, a parent also creates an **is parent of** relationship.
+A relationship can only be chosen while both of its objects are being imported. Unticking an object or a whole type removes the relationships that rely on it, and ticking it again brings them back. An object whose parent isn't being imported still imports, without that parent. With the **LeanIX v4** model, a parent also creates an **is parent of** relationship.
 
 Importing again updates objects it recognises by that link, and never deletes anything. To add a relationship between objects you imported earlier, tick both of them again.
 
@@ -368,7 +368,7 @@ Importing again updates objects it recognises by that link, and never deletes an
 | Objects or relationships as CSV | **Export CSV** on the Catalogue or Relationships page |
 | Impact analysis as CSV | **Export CSV** on the object page |
 | A diagram as a picture or JSON | **Export** on the diagram |
-| The metamodel as JSON or YAML | **Metamodel** > **Templates and files** |
+| The metamodel as JSON or YAML | **Metamodel** > **Import and export** |
 
 ## 9. Live and initiatives
 
@@ -416,7 +416,7 @@ Everyone can read the metamodel, and only Administrators can change it. Go to **
 
 The left side lists your object types, with subtypes folded beneath their parents. Use **Find a type** to narrow the list, and choose a type to see everything about it on the right: its attributes, statuses, relationships and the diagram types that can show it. Select a relationship to see its details and change it. **Diagram types** and **Templates and files** are at the bottom of the list.
 
-**Templates and files** applies a ready-made starting point under **Templates**, and exports or imports the metamodel under **Import and export**. Importing a JSON or YAML file merges it into your metamodel by name: types, attributes, statuses, relationship types and diagram types the file names take its settings, new ones are added, and nothing is deleted. You see every addition and change, or the reason the file cannot be imported, and choose **Import these changes** to apply them. The file's format is described in `docs/metamodel-format.md`. **Enterprise basics** gives you applications, business capabilities and technologies, with a lifecycle and two diagram types. **LeanIX v4** follows the SAP LeanIX meta model v4: 12 fact sheet types such as Application, Interface and IT Component, with subtypes, plus five diagram types. Putting an object inside another of its type also creates an **is parent of** relationship. Choose one, because they define some of the same types, so the second is refused.
+**Import and export** exports or imports the metamodel. Importing a JSON or YAML file merges it into your metamodel by name: types, attributes, statuses, relationship types and diagram types the file names take its settings, new ones are added, and nothing is deleted. Before anything changes, you see the metamodel as it would be, laid out like this page: choose a type on the left to see its attributes, statuses, relationships and diagram types, or **Diagram types**. Items the file adds are marked **New**, and those it changes **Changed**, with the settings that change. When your metamodel already has types, **Only what changes** keeps the list to those the file touches. **Every change, item by item** lists them all, and if the file cannot be imported you are told why. Choose **Import these changes** to apply them. The file's format is described in `docs/metamodel-format.md`. Flow has no built-in metamodels. Ready-made ones come from the open source [flow-ea/flow-models](https://github.com/flow-ea/flow-models) repository, and are listed under **From flow-models** with what each holds: choose **Preview** beside one to see the same review as for a file, then **Import these changes**. Your organisation may list its own copy instead, or show only a link to the repository, from which you can download a model's file. Among them, **Enterprise basics** gives you applications, business capabilities and technologies, with a lifecycle and two diagram types, and **LeanIX v4** follows the SAP LeanIX meta model v4: 12 fact sheet types such as Application, Interface and IT Component, with subtypes, plus five diagram types, where putting an object inside another of its type also creates an **is parent of** relationship.
 
 ### Object types
 
@@ -466,7 +466,7 @@ Each has a name, a view (graph, matrix or catalogue), a default layout, and the 
 | **Live workspace** | Mark one workspace as Live and choose where it's edited, or stop treating it as Live. See [Live and initiatives](#9-live-and-initiatives) |
 | **Members** | Add people by email and set their roles, one or several |
 | **Diagram defaults** | Set the line style and grid for new diagrams |
-| **LeanIX connection** | Enter the LeanIX URL, workspace and API token, used by [Import from LeanIX](#import-from-leanix-administrators), and test them. The token is stored encrypted and is never shown again |
+| **LeanIX connection** | Turn on **Use the LeanIX connector** to import from LeanIX and show links to its fact sheets. Until then nothing else mentions LeanIX, and turning it off again keeps the connection. Once it is on, enter the LeanIX URL, workspace and API token, used by [Import from LeanIX](#import-from-leanix-administrators), and test them. The token is stored encrypted and is never shown again |
 | **Domains in** *your workspace* | Add and remove them. Architects can do this too |
 | **Archive of** *your workspace* | See objects and relationships deleted from the model, **Restore** them with their relationships, diagrams and parent, or **Purge** them for good, one at a time or with **Purge all** |
 | **Reset** *your organisation* | Permanently delete everything in it, including the metamodel and history, leaving only the organisation and its members. You must enter your password again and type its name. Make a backup first if you might want anything back |

@@ -35,7 +35,7 @@ export async function resetOrganisation(tx: Tx, ctx: Ctx, confirmName: string) {
   // The root type stays, emptied and named as a new organisation's is (1.23).
   await tx.query('DELETE FROM app.object_types WHERE NOT is_root');
   await tx.query(`UPDATE app.object_types SET name = 'Object', plural_name = 'Objects', description = '', icon = 'box', colour = '#6b7280', shape = 'rounded'`);
-  await tx.query('UPDATE app.organisations SET diagram_defaults = DEFAULT, metamodel_revision = 0, templates = DEFAULT, reviews_enabled = false, review_monthly_limit = NULL WHERE id = $1', [ctx.orgId]);
+  await tx.query('UPDATE app.organisations SET diagram_defaults = DEFAULT, metamodel_revision = 0, leanix_enabled = DEFAULT, reviews_enabled = false, review_monthly_limit = NULL WHERE id = $1', [ctx.orgId]);
   await tx.query('SELECT app.purge_history($1)', [ctx.orgId]);
   await recordChange(tx, ctx, { kind: 'organisation', id: ctx.orgId, action: 'reset', before: removed });
 }

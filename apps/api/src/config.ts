@@ -1,3 +1,5 @@
+import { DEFAULT_MODEL_LIBRARY_URL } from '@flow-ea/shared';
+
 function required(name: string): string {
   const v = process.env[name];
   if (!v) throw new Error(`Missing environment variable ${name}`);
@@ -32,6 +34,12 @@ function keycloakFromJwks() {
   return { url, realm };
 }
 
+function modelLibraryUrl(): string | null {
+  const v = process.env.FLOW_EA_MODELS_URL;
+  if (v === undefined) return DEFAULT_MODEL_LIBRARY_URL;
+  return v.trim() === '' || v.trim() === 'off' ? null : v.trim();
+}
+
 export function loadConfig() {
   return {
     port: Number(process.env.PORT ?? 3000),
@@ -61,5 +69,7 @@ export function loadConfig() {
       : null,
     // Development and test stacks only: lets anyone signed in create an organisation (15.18).
     openOrgCreation: process.env.FLOW_EA_OPEN_ORG_CREATION === 'true',
+    // Where ready-made metamodels are read from (1.26): flow-models on GitHub unless set. Empty or "off" turns it off.
+    modelLibraryUrl: modelLibraryUrl(),
   };
 }

@@ -2,6 +2,7 @@
 // Runs the phase 1 exit scenario against the running Docker stack, with real Keycloak tokens.
 // It creates a new organisation on every run. Usage: docker compose up -d && node scripts/smoke.mjs
 import { Kafka, logLevel } from 'kafkajs';
+import { readFileSync } from 'node:fs';
 
 const WEB = process.env.WEB_URL ?? 'http://localhost:8080';
 const KC = process.env.KEYCLOAK_URL ?? 'http://localhost:8180';
@@ -67,7 +68,8 @@ check('add viewer', (await call(admin, 'POST', `${O}/members`, { email: 'viewer@
 const ws = (await call(admin, 'POST', `${O}/workspaces`, { name: 'Main' })).body.id;
 const W = `${O}/workspaces/${ws}`;
 
-check('apply template', (await call(admin, 'POST', `${M}/templates/enterprise-basics`, {})).status, 201);
+const basics = readFileSync(new URL('../packages/shared/fixtures/enterprise-basics.json', import.meta.url), 'utf8');
+check('import a model', (await call(admin, 'POST', `${M}/import`, { format: 'json', content: basics })).status, 201);
 const added = await call(admin, 'POST', `${M}/object-types`, { name: 'Database', pluralName: 'Databases' });
 check('admin adds a type', added.status, 201);
 check('architect cannot change the metamodel', (await call(architect, 'POST', `${M}/object-types`, { name: 'X', pluralName: 'Xs' })).status, 403);

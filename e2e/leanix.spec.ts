@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { seed, signIn, WEB, type Seed } from './helpers';
+import { seed, signIn, WEB, type Seed, importModel } from './helpers';
 
 let s: Seed;
 test.beforeAll(async () => { s = await seed(); });
 
-test('12.8 to 12.11 and 15.6: set up in Settings once the template is applied, refused without a suitable metamodel, then choose and import with a link back', async ({ browser }) => {
+test('12.8 to 12.11 and 15.6: turned on and set up in Settings, refused without a suitable metamodel, then choose and import with a link back', async ({ browser }) => {
   const name = `Lxi${Date.now()}`;
   const org = (await s.admin.post('/orgs', { name })).id as string;
   const ws = (await s.admin.post(`/orgs/${org}/workspaces`, { name: 'Main' })).id as string;
@@ -12,20 +12,20 @@ test('12.8 to 12.11 and 15.6: set up in Settings once the template is applied, r
   await page.addInitScript(([o, w]) => { localStorage.setItem('flow-ea.org', o!); localStorage.setItem('flow-ea.workspace', w!); }, [org, ws]);
   await page.reload();
 
-  // Until the LeanIX template is applied, nothing mentions LeanIX.
-  await s.admin.post(`/orgs/${org}/metamodel/object-types`, { name: 'Thing', pluralName: 'Things' });
+  // Until an Administrator turns LeanIX on, only its switch in Settings mentions it, even with its model imported.
+  await importModel(s.admin, org, 'leanix-v4');
   await page.goto(`${WEB}/settings`);
-  await expect(page.getByRole('heading', { name: 'Organisation' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'LeanIX connection' })).toHaveCount(0);
+  const panel = page.locator('section, div').filter({ has: page.getByRole('heading', { name: 'LeanIX connection' }) }).last();
+  await expect(panel.getByLabel('Use the LeanIX connector')).not.toBeChecked();
+  await expect(panel.getByLabel('LeanIX URL')).toHaveCount(0);
   await page.goto(`${WEB}/settings/import`);
   await expect(page.getByRole('heading', { name: 'Import model data' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Import from LeanIX' })).toHaveCount(0);
-  await s.admin.del(`/orgs/${org}/metamodel/object-types/${(await s.admin.get(`/orgs/${org}/metamodel`)).objectTypes[0].id}`);
-  await s.admin.post(`/orgs/${org}/metamodel/templates/leanix-v4`);
 
-  // The connection lives in Settings, and a wrong token is reported there.
+  // The connection lives in Settings once it is on, and a wrong token is reported there.
   await page.goto(`${WEB}/settings`);
-  const panel = page.locator('section, div').filter({ has: page.getByRole('heading', { name: 'LeanIX connection' }) }).last();
+  await panel.getByLabel('Use the LeanIX connector').click();
+  await expect(panel.getByLabel('Use the LeanIX connector')).toBeChecked();
   await panel.getByLabel('LeanIX URL').fill('http://fake-leanix:4010');
   await panel.getByLabel('Workspace').fill('acme');
   await panel.getByLabel('API token').fill('wrong-token');

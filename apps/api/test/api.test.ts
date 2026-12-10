@@ -1,11 +1,10 @@
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
-import { TEMPLATES } from '@flow-ea/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { withArchived, withTx } from '../src/db.js';
 import { publishBatch } from '../src/worker.js';
-import { ok, seedOrg, startTestApp, type TestApp } from './helpers.js';
+import { ok, seedOrg, startTestApp, type TestApp, importModel } from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => { t = await startTestApp(); });
@@ -320,12 +319,11 @@ describe('metamodel', () => {
     it('needs an Administrator, a recent password and the name typed, and leaves only the organisation, members and one record', async () => {
       const s = await seedOrg(t, 'rst-');
       const other = await seedOrg(t, 'rst-other-');
-      ok(await s.admin.post(`${s.M}/templates/enterprise-basics`), 201);
-      ok(await other.admin.post(`${other.M}/templates/enterprise-basics`), 201);
+      ok(await importModel(s.admin, s.M, 'enterprise-basics'), 201);
+      ok(await importModel(other.admin, other.M, 'enterprise-basics'), 201);
       process.env.CONNECTOR_SECRET_KEY = 'test-connector-key';
-      // As if the LeanIX template had been applied too, which a reset forgets.
-      const adminUser = ok(await s.admin.get('/api/me')).user.id;
-      await withTx(t.pool, { orgId: s.org, userId: adminUser }, (tx) => tx.query(`UPDATE app.organisations SET templates = '{leanix-v4}' WHERE id = app.current_org()`));
+      // LeanIX turned on too, which a reset turns off.
+      ok(await s.admin.send('PUT', `/api/orgs/${s.org}/connectors/leanix/enabled`, { enabled: true }));
       ok(await s.admin.send('PUT', `/api/orgs/${s.org}/connectors/leanix`, { url: 'https://acme.leanix.net', workspace: 'acme', token: 'secret' }));
       const m = ok(await s.admin.get(s.M));
       const type = (name: string) => m.objectTypes.find((x: any) => x.name === name).id;
@@ -357,7 +355,7 @@ describe('metamodel', () => {
       expect(me.organisations.find((o: any) => o.id === s.org)).toMatchObject({ name: 'rst-Org', roles: ['admin'] });
       expect(ok(await s.admin.get(`/api/orgs/${s.org}/workspaces`))).toEqual([]);
       // The root type stays, emptied (1.23).
-      expect(ok(await s.admin.get(s.M))).toMatchObject({ objectTypes: [], relationshipTypes: [], diagramTypes: [], templates: [], root: { name: 'Object', attributes: [], statuses: [] } });
+      expect(ok(await s.admin.get(s.M))).toMatchObject({ objectTypes: [], relationshipTypes: [], diagramTypes: [], leanix: false, root: { name: 'Object', attributes: [], statuses: [] } });
       expect(ok(await s.admin.get(`/api/orgs/${s.org}/members`))).toHaveLength(4);
       const left = await rowsLeft(s, me.user.id);
       expect(left).toEqual({ org_members: 4, change_log: 1, object_types: 1 });
@@ -367,24 +365,24 @@ describe('metamodel', () => {
 
       // Another organisation is untouched, and this one can start again.
       expect(ok(await other.admin.get(other.M)).objectTypes).toHaveLength(3);
-      ok(await s.admin.post(`${s.M}/templates/enterprise-basics`), 201);
+      ok(await importModel(s.admin, s.M, 'enterprise-basics'), 201);
       ok(await s.admin.post(`/api/orgs/${s.org}/workspaces`, { name: 'Main' }), 201);
     });
 
     it('the history can only be purged for the organisation the transaction belongs to', async () => {
       const s = await seedOrg(t, 'rst2-');
       const other = await seedOrg(t, 'rst2-other-');
-      ok(await other.admin.post(`${other.M}/templates/enterprise-basics`), 201);
+      ok(await importModel(other.admin, other.M, 'enterprise-basics'), 201);
       await expect(withTx(t.pool, { orgId: s.org, userId: null }, (tx) => tx.query('SELECT app.purge_history($1)', [other.org]))).rejects.toThrow();
       expect((await withTx(t.pool, { orgId: other.org, userId: null }, (tx) => tx.query('SELECT count(*)::int AS c FROM app.change_log'))).rows[0].c).toBeGreaterThan(0);
       await expect(withTx(t.pool, { orgId: s.org, userId: null }, (tx) => tx.query('DELETE FROM app.change_log'))).rejects.toThrow();
     });
   });
 
-  describe('templates, export and import', () => {
-    it('1.15 and 1.16: a template round-trips through JSON and YAML', async () => {
+  describe('export and import', () => {
+    it('1.15 and 1.16: a model round-trips through JSON and YAML', async () => {
       const a = await seedOrg(t, 'tpl-a-');
-      const r = ok(await a.admin.post(`${a.M}/templates/enterprise-basics`), 201);
+      const r = ok(await importModel(a.admin, a.M, 'enterprise-basics'), 201);
       expect(r.created.objectTypes).toBe(3);
 
       const json = ok(await a.admin.get(`${a.M}/export?format=json`));
@@ -481,6 +479,9 @@ describe('metamodel', () => {
         'add diagramType Landscape',
       ]);
       expect(preview.unchanged).toBe(2);
+      // It also gives the metamodel as it would be, keeping the ids of what is already there (1.16).
+      expect(preview.after.objectTypes.map((x: any) => x.name).sort()).toEqual(['Application', 'Capability', 'Kept', 'Team']);
+      expect(preview.after.objectTypes.find((x: any) => x.name === 'Application')).toMatchObject({ id: s.app.id, colour: '#ff0000' });
       // A preview changes nothing.
       expect(ok(await s.admin.get(`${s.M}/export`))).toEqual(before);
       expect((await events(s)).length).toBe(eventsBefore);
@@ -514,14 +515,15 @@ describe('metamodel', () => {
       const preview = ok(await s.admin.post(`${s.M}/import/preview`, { format: 'json', content }));
       expect(preview.changes).toEqual([{ kind: 'attribute', action: 'update', name: 'Code', owner: 'Application', fields: ['type'] }]);
       expect(preview.problem.message).toContain('its type cannot change');
+      expect(preview.after).toBeNull();
       const r = await s.admin.post(`${s.M}/import`, { format: 'json', content });
       expect(r.status).toBe(409);
       expect(r.body.message).toBe(preview.problem.message);
     });
 
-    it('1.15: LeanIX v4 is a template of its own, and cannot be applied over Enterprise basics', async () => {
+    it('1.15: imports the LeanIX v4 model from flow-models, which can be drawn with straight away', async () => {
       const s = await seedOrg(t, 'lx-');
-      const r = ok(await s.admin.post(`${s.M}/templates/leanix-v4`), 201);
+      const r = ok(await importModel(s.admin, s.M, 'leanix-v4'), 201);
       expect(r.created).toMatchObject({ objectTypes: 12 + 23, relationshipTypes: 33 + 12, diagramTypes: 5 });
       const m = ok(await s.admin.get(s.M));
       const named = (name: string) => m.objectTypes.find((x: any) => x.name === name);
@@ -531,18 +533,14 @@ describe('metamodel', () => {
       expect(m.relationshipTypes.find((x: any) => x.name === 'provides').cardinality).toBe('one_to_many');
       // Only each fact sheet type's own hierarchy nests.
       expect(m.relationshipTypes.filter((x: any) => x.containment).map((x: any) => x.name)).toEqual(Array(12).fill('is parent of'));
-
-      const other = await seedOrg(t, 'lx2-');
-      ok(await other.admin.post(`${other.M}/templates/enterprise-basics`), 201);
-      const clash = await other.admin.post(`${other.M}/templates/leanix-v4`);
-      expect(clash.status).toBe(409);
-      expect(ok(await other.admin.get(other.M)).objectTypes).toHaveLength(3);
+      // Importing LeanIX's model does not turn its connector on (12.8).
+      expect(m.leanix).toBe(false);
     });
 
-    it('does not treat inherited property names as templates', async () => {
+    it('has no built-in templates', async () => {
       const s = await seedOrg(t, 'proto-');
-      expect((await s.admin.post(`${s.M}/templates/constructor`)).status).toBe(404);
-      expect(Object.keys(TEMPLATES)).toContain('enterprise-basics');
+      expect((await s.admin.post(`${s.M}/templates/enterprise-basics`)).status).toBe(404);
+      expect((await s.admin.get('/api/templates')).status).toBe(404);
     });
   });
 });
@@ -884,12 +882,12 @@ describe('events (section 18)', () => {
     expect(all.find((e) => e.item.id === b.id).metamodelVersion).toBe(m1 + 1);
   });
 
-  it('18.5 and 18.6: templates and imports emit per item and share a correlation ID', async () => {
+  it('18.5 and 18.6: imports emit per item and share a correlation ID', async () => {
     const s = await seedOrg(t, 'ev-bulk-');
-    const r = ok(await s.admin.post(`${s.M}/templates/enterprise-basics`), 201);
+    const r = ok(await importModel(s.admin, s.M, 'enterprise-basics'), 201);
     const all = (await events(s)).filter((e) => e.correlationId === r.correlationId);
     expect(all).toHaveLength(3 + 4 + 2);
-    expect(new Set(all.map((e) => e.route))).toEqual(new Set(['template']));
+    expect(new Set(all.map((e) => e.route))).toEqual(new Set(['import']));
 
     const doc = { schemaVersion: 1, objectTypes: [{ name: 'A', pluralName: 'As' }, { name: 'B', pluralName: 'Bs' }] };
     const i = ok(await s.admin.post(`${s.M}/import`, { format: 'json', content: JSON.stringify(doc) }), 201);
@@ -942,9 +940,9 @@ describe('events (section 18)', () => {
   });
 });
 
-it('exit test: from a template, an Administrator adds a type and an Architect builds a valid model', async () => {
+it('exit test: from an imported model, an Administrator adds a type and an Architect builds a valid model', async () => {
   const s = await seedOrg(t, 'exit-');
-  ok(await s.admin.post(`${s.M}/templates/enterprise-basics`), 201);
+  ok(await importModel(s.admin, s.M, 'enterprise-basics'), 201);
   const db = ok(await s.admin.post(`${s.M}/object-types`, { name: 'Database', pluralName: 'Databases' }), 201);
   const m = ok(await s.architect.get(s.M));
   const appType = m.objectTypes.find((x: any) => x.name === 'Application');

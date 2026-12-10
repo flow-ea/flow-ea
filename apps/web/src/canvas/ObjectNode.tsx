@@ -13,7 +13,7 @@ export interface ObjectNodeData extends Record<string, unknown> {
   colour: string;
   statusColour: string | null;
   details: string[];
-  /** The object's LeanIX fact sheet, offered only once the LeanIX template is applied, and never on a share link. */
+  /** The object's LeanIX fact sheet, offered only once LeanIX is turned on, and never on a share link. */
   leanixUrl: string | null;
   /** Drawn around its children while containment is on (3.8). */
   container: boolean;

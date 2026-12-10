@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withArchived, withTx } from '../src/db.js';
-import { ok, seedOrg, startTestApp, type TestApp } from './helpers.js';
+import { ok, seedOrg, startTestApp, type TestApp, importModel } from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => { t = await startTestApp(); });
@@ -212,12 +212,12 @@ describe('metamodel files carry the root (1.16)', () => {
     expect(ok(await other.admin.get(`${other.M}/export`))).toEqual(doc);
   });
 
-  it('applies both templates with their shared items on the root', async () => {
+  it('imports both models from flow-models with their shared items on the root', async () => {
     const basics = await seedOrg(t, 'rt8-');
-    ok(await basics.admin.post(`${basics.M}/templates/enterprise-basics`), 201);
+    ok(await importModel(basics.admin, basics.M, 'enterprise-basics'), 201);
     expect(ok(await basics.admin.get(basics.M)).root.statuses.map((x: any) => x.name)).toEqual(['Proposed', 'Live', 'Deprecated', 'Retired']);
     const s = await seedOrg(t, 'rt8b-');
-    ok(await s.admin.post(`${s.M}/templates/leanix-v4`), 201);
+    ok(await importModel(s.admin, s.M, 'leanix-v4'), 201);
     const m = ok(await s.admin.get(s.M));
     expect(m.root.attributes.map((x: any) => x.key)).toEqual(['description', 'leanix_fact_sheet']);
     const app = m.objectTypes.find((x: any) => x.name === 'Application');

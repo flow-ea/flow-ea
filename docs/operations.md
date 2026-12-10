@@ -115,6 +115,17 @@ The image holds English, French and Polish. To correct one or add a language wit
 
 A translation file maps each English text to its translation, as `apps/web/public/locales/fr.json` does, and a counted text has one entry for each plural form the language has, such as `_one`, `_few`, `_many` and `_other` for Polish. Browsers check for a newer file on each visit. The text a file lacks shows in English. A file mounted this way is not checked for missing text, so start from the English file of the same release, and see `npm run translations -w @flow-ea/web` in the repository. Sign-in pages are not translated: an identity provider such as Entra ID shows its own, and Keycloak's stays in English.
 
+### Ready-made metamodels
+
+Administrators see a list of ready-made metamodels under **Settings** > **Metamodel** > **Import and export**, and import one without downloading it (1.26). The API reads them from the open source [flow-ea/flow-models](https://github.com/flow-ea/flow-models) repository on GitHub, at `https://raw.githubusercontent.com/flow-ea/flow-models/main/`. It reads the repository's `index.json`, keeps it for five minutes, and reads a model's file when someone previews it. Only files the index names are read, nothing is sent but the requests themselves, and nothing is imported until an Administrator confirms.
+
+`FLOW_EA_MODELS_URL` changes where they come from:
+
+- A server that cannot reach GitHub, or should not, can serve a copy of the repository's files from anywhere the API can reach over http or https, and set `FLOW_EA_MODELS_URL` to the address of the copy's top folder, the one holding `index.json`. Copying the repository's files to any web server is enough. A copy of your own can hold models of your own, listed in its `index.json` (see the repository's README).
+- `FLOW_EA_MODELS_URL=off`, or empty, turns the list off, and Administrators import files as before.
+
+When the library cannot be read, Administrators are told why on the page, and can still import a file. A model written in a newer file format than this version of Flow reads is left out of the list.
+
 ## Run it on a server
 
 `docker-compose.server.yml` runs published images with Keycloak in production mode at `/auth` and no seeded users. HTTPS comes from Nginx Proxy Manager on another machine. The server needs Docker with Compose, `openssl`, and at least 4 GB of memory, and the domain's DNS record points at the proxy.

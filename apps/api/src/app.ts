@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { ACCESS, emailDomain, hasAccess, isAdministrator, memberRoles, mustUseCompanySignIn, ssoSettingsInput, announcementInput, catalogueTypeFilter, editingMarkInput, initiativeItemsInput, liveMarkInput, myPreferences, RESET_SIGN_IN_SECONDS, workspaceCopyInput, workspaceDeleteInput, workspaceRenameInput, shareLinkCreate, type ShareLanding, bulkObjectUpdate, bulkRelationshipUpdate, DIAGRAM_SORTS, diagramCreate, diagramQuery, excludedObjectTypes, diagramOpBatch, diagramSettings, diagramUpdate, attributeCreate, attributeInput, attributeUpdate, diagramTypeInput, metamodelDocument, objectLink, objectQuery, recentObjectsQuery, objectTypeInput, reachQuery, relationshipLabel, relationshipQuery, relationshipTypeCreate, relationshipTypeInput, rootItemInput, savedViewInput, statusInput, TEMPLATES, type AiModel, type Role } from '@flow-ea/shared';
+import { ACCESS, emailDomain, hasAccess, isAdministrator, memberRoles, mustUseCompanySignIn, ssoSettingsInput, announcementInput, catalogueTypeFilter, editingMarkInput, initiativeItemsInput, liveMarkInput, myPreferences, RESET_SIGN_IN_SECONDS, workspaceCopyInput, workspaceDeleteInput, workspaceRenameInput, shareLinkCreate, type ShareLanding, bulkObjectUpdate, bulkRelationshipUpdate, DIAGRAM_SORTS, diagramCreate, diagramQuery, excludedObjectTypes, diagramOpBatch, diagramSettings, diagramUpdate, attributeCreate, attributeInput, attributeUpdate, diagramTypeInput, metamodelDocument, objectLink, objectQuery, recentObjectsQuery, objectTypeInput, reachQuery, relationshipLabel, relationshipQuery, relationshipTypeCreate, relationshipTypeInput, rootItemInput, savedViewInput, statusInput, type AiModel, type ModelLibraryList, type Role } from '@flow-ea/shared';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { parse as parseYaml, stringify as toYaml } from 'yaml';
@@ -10,6 +10,7 @@ import { recordChange } from './changes.js';
 import { LIVE_READ_ONLY, MODEL_READ_ONLY, withLiveWrites, withModelWrites, withRollback, withTx, type Db, type Tx } from './db.js';
 import { AppError, conflict, forbidden, invalid, notFound } from './errors.js';
 import { testLeanixConnection, type Fetch } from './connectors/leanix.js';
+import type { ModelLibrary } from './modelLibrary.js';
 import * as connectors from './repo/connectors.js';
 import * as diagrams from './repo/diagrams.js';
 import { resetOrganisation } from './repo/reset.js';
@@ -96,6 +97,8 @@ export function buildApp(deps: {
   openOrgCreation?: boolean;
   /** The company's identity provider, by its alias in Keycloak and the company's name, if one is connected (15.15). */
   sso?: { alias: string; name: string } | null;
+  /** Where ready-made metamodels are listed and read from (1.26). Without it, only files can be imported. */
+  modelLibrary?: ModelLibrary | null;
 }) {
   const { pool, verifyToken } = deps;
   const app = Fastify({ logger: deps.logger ?? false, bodyLimit: 5 * 1024 * 1024 });
@@ -568,34 +571,35 @@ export function buildApp(deps: {
   app.post(`${M}/import/preview`, (req) => inOrg(req, write, async (tx, ctx) => {
     const doc = metamodelFile(req.body);
     const plan = mm.planDocument(await mm.loadMetamodel(tx), doc);
-    const trial = await withRollback(tx, () => mm.applyDocument(tx, ctx, doc, 'merge'));
-    if (trial.ok) return { ...plan, problem: null };
+    // The metamodel as it would be, read before the trial is undone, so the preview can be explored like the real one.
+    const trial = await withRollback(tx, async () => { await mm.applyDocument(tx, ctx, doc); return mm.loadMetamodel(tx); });
+    if (trial.ok) return { ...plan, problem: null, after: trial.value };
     const e = trial.error as { code?: string };
     const problem = trial.error instanceof AppError ? { message: trial.error.message, fields: trial.error.fields ?? [] }
       : e.code === '23505' ? { message: 'Something in the file would share a name, or a hotkey, with an item that already exists', fields: [] }
         : null;
     if (!problem) throw trial.error;
-    return { ...plan, problem };
+    return { ...plan, problem, after: null };
   }));
 
   app.post(`${M}/import`, (req, reply) => inOrg(req, write, async (tx, ctx) => {
-    const { created, plan } = await mm.applyDocument(tx, ctx, metamodelFile(req.body), 'merge');
+    const { created, plan } = await mm.applyDocument(tx, ctx, metamodelFile(req.body));
     return answerCreated(reply, { created, ...plan, correlationId: ctx.correlationId });
   }, 'import'));
 
-  app.get('/api/templates', async (req) => {
-    await authenticate(req);
-    return Object.entries(TEMPLATES).map(([key, t]) => ({ key, name: t.name, description: t.description }));
+  // Ready-made metamodels from the library (1.26). Access is checked first, and the library is read after that
+  // transaction, so a slow library holds no database connection. The file is then previewed and imported as an upload is.
+  app.get(`${M}/library`, async (req): Promise<ModelLibraryList> => {
+    await inOrg(req, write, async () => null);
+    if (!deps.modelLibrary) return { enabled: false, models: [] };
+    return { enabled: true, models: await deps.modelLibrary.list() };
   });
-
-  app.post(`${M}/templates/:key`, (req, reply) => inOrg(req, write, async (tx, ctx) => {
-    const key = (req.params as { key: string }).key;
-    const template = Object.hasOwn(TEMPLATES, key) ? TEMPLATES[key] : undefined;
-    if (!template) throw notFound('Template');
-    const { created } = await mm.applyDocument(tx, ctx, template.document);
-    await tx.query('UPDATE app.organisations SET templates = array_append(templates, $1) WHERE id = app.current_org() AND NOT ($1 = ANY(templates))', [key]);
-    return answerCreated(reply, { created, correlationId: ctx.correlationId });
-  }, 'template'));
+  app.get(`${M}/library/:name`, async (req) => {
+    const name = (req.params as { name: string }).name;
+    await inOrg(req, write, async () => null);
+    if (!deps.modelLibrary) throw notFound('Model library');
+    return deps.modelLibrary.file(name);
+  });
 
   // ---- Model
 
@@ -856,9 +860,11 @@ export function buildApp(deps: {
 
   // ---- Importing from other systems
 
-  // LeanIX is not there at all until its template has been applied (12.8, 15.6).
+  // LeanIX is not there at all until an Administrator turns it on (12.8, 15.6).
   const LEANIX = '/api/orgs/:org/connectors/leanix';
-  const lx = connectors.assertLeanixTemplate;
+  const lx = connectors.assertLeanixOn;
+  app.put(`${LEANIX}/enabled`, (req) => inOrg(req, ACCESS.orgAdmin, (tx, ctx) =>
+    connectors.setLeanixEnabled(tx, ctx, z.object({ enabled: z.boolean() }).strict().parse(req.body).enabled)));
   app.get(LEANIX, (req) => inOrg(req, ACCESS.orgAdmin, async (tx) => { await lx(tx); return { settings: await connectors.getLeanixSettings(tx) }; }));
   app.put(LEANIX, (req) => inOrg(req, ACCESS.orgAdmin, async (tx, ctx) => { await lx(tx); return connectors.saveLeanixSettings(tx, ctx, req.body); }));
   app.delete(LEANIX, (req, reply) => inOrg(req, ACCESS.orgAdmin, async (tx, ctx) => {

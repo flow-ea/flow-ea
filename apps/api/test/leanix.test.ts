@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { withTx } from '../src/db.js';
 import { runNextImport } from '../src/repo/imports.js';
-import { ok, seedOrg, startTestApp, type TestApp } from './helpers.js';
+import { ok, seedOrg, startTestApp, type TestApp, importModel } from './helpers.js';
 
 process.env.CONNECTOR_SECRET_KEY = 'test-connector-key';
 
@@ -75,10 +75,13 @@ let t: TestApp;
 beforeAll(async () => { t = await startTestApp(); });
 afterAll(async () => { await t.stop(); });
 
-async function setup(prefix: string, template = true) {
+async function setup(prefix: string, on = true) {
   const s = await seedOrg(t, prefix);
-  if (template) ok(await s.admin.post(`${s.M}/templates/leanix-v4`), 201);
   const C = `/api/orgs/${s.org}/connectors/leanix`;
+  if (on) {
+    ok(await importModel(s.admin, s.M, 'leanix-v4'), 201);
+    ok(await s.admin.send('PUT', `${C}/enabled`, { enabled: true }));
+  }
   const connect = async () => ok(await s.admin.send('PUT', C, { url: URL_BASE, workspace: 'acme', token: TOKEN }));
   const read = async (o: Options = {}) => {
     const job = ok(await s.admin.post(`${s.W}/imports/leanix`), 201);
@@ -163,23 +166,32 @@ describe('the LeanIX connection in Settings (15.6)', () => {
 });
 
 describe('importing from LeanIX', () => {
-  it('12.8, 15.6: does not exist until the LeanIX template has been applied', async () => {
+  it('12.8, 15.6: does not exist until an Administrator turns it on, and turning it off keeps the connection', async () => {
     const s = await setup('lxn-', false);
-    expect(ok(await s.admin.get(s.M)).templates).toEqual([]);
+    // Importing the LeanIX model is not enough.
+    ok(await importModel(s.admin, s.M, 'leanix-v4'), 201);
+    expect(ok(await s.admin.get(s.M)).leanix).toBe(false);
     expect((await s.admin.get(s.C)).status).toBe(404);
     expect((await s.admin.send('PUT', s.C, { url: URL_BASE, workspace: 'acme', token: TOKEN })).status).toBe(404);
     expect((await s.admin.post(`${s.C}/test`)).status).toBe(404);
     expect((await s.admin.get(`${s.W}/imports/leanix`)).status).toBe(404);
     expect((await s.admin.post(`${s.W}/imports/leanix`)).status).toBe(404);
-    ok(await s.admin.post(`${s.M}/templates/leanix-v4`), 201);
-    expect(ok(await s.admin.get(s.M)).templates).toEqual(['leanix-v4']);
+    // Only an Administrator turns it on.
+    expect((await s.architect.send('PUT', `${s.C}/enabled`, { enabled: true })).status).toBe(403);
+    expect(ok(await s.admin.send('PUT', `${s.C}/enabled`, { enabled: true }))).toEqual({ enabled: true });
+    expect(ok(await s.viewer.get(s.M)).leanix).toBe(true);
     expect(ok(await s.admin.get(s.C)).settings).toBeNull();
+    await s.connect();
+    ok(await s.admin.send('PUT', `${s.C}/enabled`, { enabled: false }));
+    expect((await s.admin.get(s.C)).status).toBe(404);
+    ok(await s.admin.send('PUT', `${s.C}/enabled`, { enabled: true }));
+    expect(ok(await s.admin.get(s.C)).settings).toMatchObject({ url: URL_BASE, workspace: 'acme' });
   });
 
   it('12.9: is refused without a suitable metamodel, whatever else is set up', async () => {
     const s = await setup('lxm-');
     await s.connect();
-    // The template was applied, but its Application type has since been renamed.
+    // The model was imported, but its Application type has since been renamed.
     const m = ok(await s.admin.get(s.M));
     const app = m.objectTypes.find((x: any) => x.name === 'Application'); // eslint-disable-line @typescript-eslint/no-explicit-any
     ok(await s.admin.patch(`${s.M}/object-types/${app.id}`, { name: 'System' }));
@@ -201,11 +213,11 @@ describe('importing from LeanIX', () => {
     expect((await s.architect.get(`${s.W}/imports/leanix`)).status).toBe(403);
   });
 
-  it('12.9: a metamodel from before the template had the attributes can have them added', async () => {
+  it('12.9: a metamodel without the attributes can have them added', async () => {
     const s = await setup('lxa-');
     await s.connect();
     const m = ok(await s.admin.get(s.M));
-    // The template puts the link on the root type (1.23), so without it every fact sheet type lacks it.
+    // The model puts the link on the root type (1.23), so without it every fact sheet type lacks it.
     const link = m.root.attributes.find((a: any) => a.key === LEANIX_LINK_ATTRIBUTE.key); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect((await s.admin.del(`${s.M}/attributes/${link.id}`)).status).toBeLessThan(300);
 

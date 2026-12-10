@@ -14,12 +14,14 @@ export BACKUP_DIR=./.test-stack-backups
 export FLOW_EA_TAG_SUFFIX=-test
 # Lets the API talk to the stand-in for LeanIX, which only this stack runs.
 export LEANIX_ALLOWED_ORIGINS=http://fake-leanix:4010
+# Reads ready-made metamodels from a stand-in for flow-ea/flow-models rather than GitHub.
+export FLOW_EA_MODELS_URL=http://fake-models:4040/
 compose() { docker compose -p "$PROJECT" "$@"; }
 case "${1:-run}" in
   up)
-    compose --profile test up -d --build --wait --wait-timeout 300 postgres redpanda keycloak api web agent-worker fake-leanix fake-mcp fake-ai
+    compose --profile test up -d --build --wait --wait-timeout 300 postgres redpanda keycloak api web agent-worker fake-leanix fake-mcp fake-ai fake-models
     # The stand-ins read their mounted scripts once, so a changed script needs a restart to take effect.
-    compose --profile test restart fake-leanix fake-mcp fake-ai
+    compose --profile test restart fake-leanix fake-mcp fake-ai fake-models
     ;;
   down) compose --profile test down -v ;;
   run)

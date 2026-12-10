@@ -462,6 +462,30 @@ function AnnouncementSettings() {
   );
 }
 
+/**
+ * The LeanIX connector, on or off (12.8, 15.6). Off, nothing else mentions LeanIX, and its connection is kept
+ * for when it is turned on again.
+ */
+function Leanix({ on }: { on: boolean }) {
+  const { O } = useSession();
+  const a = useAction();
+  return (
+    <Panel title={tr('LeanIX connection')}>
+      <label className="check">
+        <input type="checkbox" checked={on} disabled={a.busy} onChange={(e) => void a.run(() => api.put(`${O}/connectors/leanix/enabled`, { enabled: e.target.checked }))} />
+        {tr('Use the LeanIX connector')}
+      </label>
+      <p className="muted hint">
+        {on
+          ? tr('Lets an Administrator import fact sheets on the Import page. The token is stored encrypted, and is never shown again.')
+          : tr('Turn this on to import fact sheets from LeanIX. The metamodel needs LeanIX\'s fact sheet types, such as those of the LeanIX v4 model from flow-models.')}
+      </p>
+      <ErrorMessage error={a.error} />
+      {on && <LeanixConnection />}
+    </Panel>
+  );
+}
+
 /** How to reach LeanIX (15.6). The token goes in and never comes back, so the form can only replace it. */
 function LeanixConnection() {
   const { O } = useSession();
@@ -498,8 +522,7 @@ function LeanixConnection() {
     void a.run(async () => { await api.del(url); setToken(''); setNotice(tr('Removed.')); });
   };
   return (
-    <Panel title={tr('LeanIX connection')}>
-      <p className="muted">{tr('Lets an Administrator import fact sheets on the Import page. The token is stored encrypted, and is never shown again.')}</p>
+    <>
       <form className="row" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <Field label={tr('LeanIX URL')} error={fieldError('url')}><input value={address} placeholder="https://acme.leanix.net" autoComplete="off" onChange={(e) => setAddress(e.target.value)} /></Field>
         <Field label={tr('Workspace')} error={fieldError('workspace')}><input value={workspace} autoComplete="off" onChange={(e) => setWorkspace(e.target.value)} /></Field>
@@ -510,14 +533,14 @@ function LeanixConnection() {
       </form>
       {notice && <p className="notice" role="status">{notice}</p>}
       <ErrorMessage error={a.error} />
-    </Panel>
+    </>
   );
 }
 
 export function SettingsPage() {
   const { M, O, org } = useSession();
   const isAdmin = isAdministrator(org.roles);
-  // LeanIX is not mentioned until its template has been applied (15.6).
+  // Only its switch mentions LeanIX until an Administrator turns it on (15.6).
   const mm = useQuery({ queryKey: ['metamodel', M], queryFn: () => api.get<Metamodel>(M), enabled: isAdmin });
   const canSeeMembers = hasAccess(org.roles, ACCESS.modelRead);
   const [orgName, setOrgName] = useState(org.name);
@@ -526,7 +549,7 @@ export function SettingsPage() {
   return (
     <>
       {isAdmin && <DiagramDefaults />}
-      {isAdmin && usesLeanix(mm.data) && <LeanixConnection />}
+      {isAdmin && mm.data && <Leanix on={usesLeanix(mm.data)} />}
       {isAdmin && <ReadOnlyModel />}
       {isAdmin && <Sharing />}
       {isAdmin && <AnnouncementSettings />}

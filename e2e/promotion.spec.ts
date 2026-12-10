@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { seed, signIn, WEB, type Seed } from './helpers';
+import { seed, signIn, WEB, type Seed, importModel } from './helpers';
 
 /**
  * Live and its editing workspace (8.8, 8.9), and an initiative promoted to Live (9.3, 9.4). This
@@ -70,7 +70,7 @@ test('8.8: an Administrator makes a workspace Live from its row, choosing what t
   const main = (await s.admin.post(`/orgs/${org}/workspaces`, { name: 'Main' })).id as string;
   await s.admin.post(`/orgs/${org}/workspaces`, { name: 'Blank' });
   const used = (await s.admin.post(`/orgs/${org}/workspaces`, { name: 'Used' })).id as string;
-  await s.admin.post(`/orgs/${org}/metamodel/templates/enterprise-basics`);
+  await importModel(s.admin, org, 'enterprise-basics');
   const type = (await s.admin.get(`/orgs/${org}/metamodel`)).objectTypes[0].id;
   await s.admin.post(`/orgs/${org}/workspaces/${main}/objects`, { objectTypeId: type, name: 'Keep' });
   await s.admin.post(`/orgs/${org}/workspaces/${used}/objects`, { objectTypeId: type, name: 'Busy' });
@@ -140,7 +140,7 @@ test('8.10, 8.11: an Administrator deletes workspaces, typing the name of one th
   const org = (await s.admin.post('/orgs', { name: `Delete ${Date.now()}` })).id as string;
   const main = (await s.admin.post(`/orgs/${org}/workspaces`, { name: 'Main' })).id as string;
   await s.admin.post(`/orgs/${org}/workspaces`, { name: 'Blank' });
-  await s.admin.post(`/orgs/${org}/metamodel/templates/enterprise-basics`);
+  await importModel(s.admin, org, 'enterprise-basics');
   const type = (await s.admin.get(`/orgs/${org}/metamodel`)).objectTypes[0].id;
   await s.admin.post(`/orgs/${org}/workspaces/${main}/objects`, { objectTypeId: type, name: 'Keep' });
   await s.admin.put(`/orgs/${org}/live`, { liveWorkspaceId: main, editing: { name: 'Changes' } });
