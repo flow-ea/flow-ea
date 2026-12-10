@@ -479,6 +479,9 @@ describe('metamodel', () => {
         'add diagramType Landscape',
       ]);
       expect(preview.unchanged).toBe(2);
+      // It also gives the metamodel as it would be, keeping the ids of what is already there (1.16).
+      expect(preview.after.objectTypes.map((x: any) => x.name).sort()).toEqual(['Application', 'Capability', 'Kept', 'Team']);
+      expect(preview.after.objectTypes.find((x: any) => x.name === 'Application')).toMatchObject({ id: s.app.id, colour: '#ff0000' });
       // A preview changes nothing.
       expect(ok(await s.admin.get(`${s.M}/export`))).toEqual(before);
       expect((await events(s)).length).toBe(eventsBefore);
@@ -512,6 +515,7 @@ describe('metamodel', () => {
       const preview = ok(await s.admin.post(`${s.M}/import/preview`, { format: 'json', content }));
       expect(preview.changes).toEqual([{ kind: 'attribute', action: 'update', name: 'Code', owner: 'Application', fields: ['type'] }]);
       expect(preview.problem.message).toContain('its type cannot change');
+      expect(preview.after).toBeNull();
       const r = await s.admin.post(`${s.M}/import`, { format: 'json', content });
       expect(r.status).toBe(409);
       expect(r.body.message).toBe(preview.problem.message);

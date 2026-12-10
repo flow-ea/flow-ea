@@ -1108,7 +1108,18 @@ test('1.16: an Administrator previews a metamodel file, sees what it adds and ch
   });
   await page.locator('input[type=file]').setInputFiles({ name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(file) });
   const review = page.getByRole('region', { name: 'Changes from mine.json' });
-  await expect(review.getByRole('row')).toHaveCount(3);
+  // The metamodel as it would be, explored as on this page, with what changes marked.
+  const tree = review.getByRole('navigation', { name: 'The metamodel after importing' });
+  await expect(review.getByText('1 new object type', { exact: true })).toBeVisible();
+  await expect(review.getByText('1 other addition or change', { exact: true })).toBeVisible();
+  await expect(tree.getByRole('button', { name: /Application.*Changed/ })).toBeVisible();
+  await expect(tree.getByRole('button', { name: /Team.*New/ })).toBeVisible();
+  await expect(review.getByRole('heading', { name: /Application/ })).toBeVisible();
+  await expect(review.getByText('Changes: Colour')).toBeVisible();
+  await tree.getByRole('button', { name: /Team/ }).click();
+  await expect(review.getByRole('heading', { name: /Team/ })).toBeVisible();
+  // Every change is also listed item by item.
+  await review.getByText('Every change, item by item (2)').click();
   await expect(review.getByRole('row', { name: /Update Object type Application Colour/ })).toBeVisible();
   await expect(review.getByRole('row', { name: /Add Object type Team/ })).toBeVisible();
   // Nothing changes until it is confirmed.
@@ -1318,7 +1329,14 @@ test('N10: a new user reaches a first object and relationship from the guided pa
   await expect(library.getByRole('listitem').filter({ hasText: 'LeanIX v4' })).toContainText('35 object types · 45 relationship types · 5 diagram types');
   await library.getByRole('button', { name: 'Preview Enterprise basics' }).click();
   const review = page.getByRole('region', { name: 'Changes from Enterprise basics' });
-  await expect(review.getByRole('row', { name: /Object type.*Application/ })).toBeVisible();
+  // In an empty metamodel everything is new, which the summary says, and the whole of it can be explored before importing.
+  const tree = review.getByRole('navigation', { name: 'The metamodel after importing' });
+  await expect(review.getByText('3 new object types', { exact: true })).toBeVisible();
+  await expect(tree.getByRole('button', { name: 'Application', exact: true })).toBeVisible();
+  await expect(review.getByRole('heading', { name: 'Application' })).toBeVisible();
+  await expect(review.getByLabel('Only what changes')).toHaveCount(0);
+  await tree.getByRole('button', { name: /Diagram types/ }).click();
+  await expect(review.locator('.import-detail').getByText('Application landscape', { exact: true })).toBeVisible();
   await review.getByRole('button', { name: 'Import these changes' }).click();
   await expect(page.getByRole('link', { name: /Application/ }).first()).toBeVisible();
   await page.getByRole('link', { name: 'Overview' }).click();

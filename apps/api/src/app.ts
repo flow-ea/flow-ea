@@ -571,14 +571,15 @@ export function buildApp(deps: {
   app.post(`${M}/import/preview`, (req) => inOrg(req, write, async (tx, ctx) => {
     const doc = metamodelFile(req.body);
     const plan = mm.planDocument(await mm.loadMetamodel(tx), doc);
-    const trial = await withRollback(tx, () => mm.applyDocument(tx, ctx, doc));
-    if (trial.ok) return { ...plan, problem: null };
+    // The metamodel as it would be, read before the trial is undone, so the preview can be explored like the real one.
+    const trial = await withRollback(tx, async () => { await mm.applyDocument(tx, ctx, doc); return mm.loadMetamodel(tx); });
+    if (trial.ok) return { ...plan, problem: null, after: trial.value };
     const e = trial.error as { code?: string };
     const problem = trial.error instanceof AppError ? { message: trial.error.message, fields: trial.error.fields ?? [] }
       : e.code === '23505' ? { message: 'Something in the file would share a name, or a hotkey, with an item that already exists', fields: [] }
         : null;
     if (!problem) throw trial.error;
-    return { ...plan, problem };
+    return { ...plan, problem, after: null };
   }));
 
   app.post(`${M}/import`, (req, reply) => inOrg(req, write, async (tx, ctx) => {

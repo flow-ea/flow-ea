@@ -1,4 +1,4 @@
-import { isAdministrator, ATTRIBUTE_TYPES, CARDINALITIES, carriesChange, connectorOf, lineageOf, objectTypeOf, rootExclusionsOf, DIRECTIONS, LAYOUTS, LINE_STYLES, relationshipTypesBetweenAllowed, RENDERERS, SHAPES, type AttributeDef, type AttributeType, type DiagramType, type LibraryFile, type LibraryModel, type MergeChange, type Metamodel, MODEL_LIBRARY_HOME, type ModelLibraryList, type ObjectType, type RelationshipType } from '@flow-ea/shared';
+import { isAdministrator, ATTRIBUTE_TYPES, CARDINALITIES, carriesChange, connectorOf, lineageOf, objectTypeOf, rootExclusionsOf, DIRECTIONS, LAYOUTS, LINE_STYLES, relationshipTypesBetweenAllowed, RENDERERS, SHAPES, type AttributeDef, type AttributeType, type DiagramType, type LibraryFile, type LibraryModel, type Metamodel, MODEL_LIBRARY_HOME, type ModelLibraryList, type ObjectType, type RelationshipType } from '@flow-ea/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import { ErrorMessage, Field, Panel, Swatch, useAction, Disclosure } from '../co
 import { useSession } from '../session';
 import { DIAGRAM_TYPES, diagramTypesOf, FILES, relationshipsOf, resolveSelection, treeHas, typeTree, type RelationshipRow, type Selection, type TreeNode } from './metamodelNavigation';
 import { formatNumber, tr } from '../i18n';
+import { ImportReview, type ImportPreview } from './ImportReview';
 import { Trans } from 'react-i18next';
 import { attributeTypeLabel, cardinalityLabel, directionLabel, layoutLabel, lineStyleLabel, rendererLabel, shapeLabel } from '../labels';
 
@@ -305,9 +306,7 @@ function DiagramTypeCard({ d, m, canEdit }: { d: DiagramType; m: Metamodel; canE
   );
 }
 
-interface ImportPreview { changes: MergeChange[]; unchanged: number; problem: { message: string } | null }
-
-function ImportAndExport({ canEdit }: { canEdit: boolean }) {
+function ImportAndExport({ m, canEdit }: { m: Metamodel; canEdit: boolean }) {
   const { M } = useSession();
   const a = useAction();
   const [pending, setPending] = useState<{ name: string; format: 'json' | 'yaml'; content: string; preview: ImportPreview } | null>(null);
@@ -365,7 +364,7 @@ function ImportAndExport({ canEdit }: { canEdit: boolean }) {
         </div>
         <ErrorMessage error={a.error} />
         {done !== null && <p role="status">{tr('Imported. {{count, number}} changes applied.', { count: done })}</p>}
-        {pending && <ImportReview pending={pending} busy={a.busy} onConfirm={() => void confirm()} onCancel={() => setPending(null)} />}
+        {pending && <ImportReview pending={pending} before={m} busy={a.busy} onConfirm={() => void confirm()} onCancel={() => setPending(null)} />}
       </section>
     </Panel>
   );
@@ -410,70 +409,6 @@ function ModelLibraryPicker({ busy, onPreview }: { busy: boolean; onPreview: (mo
           ))}
         </ul>
       )}
-    </section>
-  );
-}
-
-function kindLabel(kind: MergeChange['kind']) {
-  switch (kind) {
-    case 'root': return tr('Root type');
-    case 'objectType': return tr('Object type');
-    case 'attribute': return tr('Attribute');
-    case 'status': return tr('Status');
-    case 'relationshipType': return tr('Relationship type');
-    case 'diagramType': return tr('Diagram type');
-  }
-}
-
-function fieldLabel(field: string): string {
-  const labels: Record<string, () => string> = {
-    name: () => tr('Name'), pluralName: () => tr('Plural name'), description: () => tr('Description'), icon: () => tr('Icon'),
-    colour: () => tr('Colour'), shape: () => tr('Shape'), parent: () => tr('Parent type'), hotkey: () => tr('Hotkey'),
-    connector: () => tr('Drawn as a connector'), carriesChange: () => tr('Carries change'), excludes: () => tr('Switched off'),
-    type: () => tr('Type'), required: () => tr('Required'), unique: () => tr('Unique'), defaultValue: () => tr('Default'),
-    options: () => tr('Options'), targetType: () => tr('Refers to'), inverseName: () => tr('Inverse name'), direction: () => tr('Direction'),
-    cardinality: () => tr('Cardinality'), lineStyle: () => tr('Line style'), containment: () => tr('Containment'),
-    dataModel: () => tr('Data model ends'), bundle: () => tr('Bundle lines'), renderer: () => tr('View'),
-    defaultLayout: () => tr('Default layout'), showLegend: () => tr('Legend'), objectTypes: () => tr('Object types'),
-  };
-  return labels[field]?.() ?? field;
-}
-
-/** What a file would change, to confirm before it applies (1.16). */
-function ImportReview({ pending, busy, onConfirm, onCancel }: {
-  pending: { name: string; preview: ImportPreview }; busy: boolean; onConfirm: () => void; onCancel: () => void;
-}) {
-  const { changes, unchanged, problem } = pending.preview;
-  return (
-    <section className="item" aria-label={tr('Changes from {{file}}', { file: pending.name })}>
-      <h4>{tr('Changes from {{file}}', { file: pending.name })}</h4>
-      {problem && <p className="error" role="alert">{tr('This file cannot be imported: {{reason}}', { reason: problem.message })}</p>}
-      {changes.length === 0
-        ? <p>{tr('The metamodel already matches this file, so there is nothing to import.')}</p>
-        : (
-          <table>
-            <thead><tr><th>{tr('Change')}</th><th>{tr('Item')}</th><th>{tr('Name')}</th><th>{tr('What changes')}</th></tr></thead>
-            <tbody>
-              {changes.map((c, i) => (
-                <tr key={i}>
-                  <td>{c.action === 'add' ? tr('Add') : tr('Update')}</td>
-                  <td>{kindLabel(c.kind)}</td>
-                  <td>
-                    {c.owner && <span className="muted">{c.owner} › </span>}
-                    {c.kind === 'relationshipType' ? `${c.source} ${c.name} ${c.target}` : c.name}
-                  </td>
-                  <td>{c.fields.map(fieldLabel).join(', ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      {unchanged > 0 && <p className="muted">{tr('{{count, number}} items in the file already match and stay as they are.', { count: unchanged })}</p>}
-      <p className="muted">{tr('Nothing that the file leaves out is deleted.')}</p>
-      <div className="row">
-        <button className="primary" disabled={busy || !!problem || changes.length === 0} onClick={onConfirm}>{tr('Import these changes')}</button>
-        <button onClick={onCancel}>{tr('Cancel')}</button>
-      </div>
     </section>
   );
 }
@@ -858,7 +793,7 @@ export function MetamodelPage() {
               {m.diagramTypes.length === 0 && <p className="muted">{tr('No diagram types yet.')}</p>}
             </Panel>
           )}
-          {!creating && selection.view === 'files' && <ImportAndExport canEdit={canEdit} />}
+          {!creating && selection.view === 'files' && <ImportAndExport m={m} canEdit={canEdit} />}
         </div>
       </div>
     </>
