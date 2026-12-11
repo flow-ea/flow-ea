@@ -1,7 +1,7 @@
-import type { Boundary, LineEnd, ObjectType, Status } from '@flow-ea/shared';
+import { CARD_ATTRIBUTES_MAX, cardAttributeChoices, cardAttributesShown, type Boundary, type LineEnd, type ObjectType, type Status } from '@flow-ea/shared';
 import { Handle, NodeResizer, NodeToolbar, Position, type Node, type NodeProps } from '@xyflow/react';
-import { ChevronDown, ChevronRight, CornerLeftUp, CornerRightDown, ExternalLink, Link2, Network, PanelRight, Spline, X } from 'lucide-react';
-import { createContext, memo, useContext } from 'react';
+import { ChevronDown, ChevronRight, CornerLeftUp, CornerRightDown, ExternalLink, Link2, ListChecks, Network, PanelRight, Spline, X } from 'lucide-react';
+import { createContext, memo, useContext, useEffect, useState } from 'react';
 import type { ModelObject } from '../session';
 import { iconFor } from './icons';
 import { tr } from '../i18n';
@@ -12,7 +12,10 @@ export interface ObjectNodeData extends Record<string, unknown> {
   status: Status | null;
   colour: string;
   statusColour: string | null;
+  /** The attribute lines the card shows (3.41). */
   details: string[];
+  /** Attributes chosen for this card on this diagram, in the order picked, or null for its first two (3.41). */
+  chosenAttributes: string[] | null;
   /** The object's LeanIX fact sheet, offered only once LeanIX is turned on, and never on a share link. */
   leanixUrl: string | null;
   /** Drawn around its children while containment is on (3.8). */
@@ -56,6 +59,8 @@ export interface CanvasActions {
   setLineLabel: (line: string, position: number | null) => void;
   /** Gives a relationship its own label, typed over the line's after F2, or with null leaves it as it was (3.37). Empty shows its type's name again. */
   renameLine: (line: string, text: string | null) => void;
+  /** Chooses the attributes one card shows on this diagram, or with null goes back to its first two (3.41). */
+  setCardAttributes: (objectId: string, keys: string[] | null) => void;
   /** Opens another diagram, remembering this one for the way back. */
   openDiagram: (diagramId: string) => void;
   /** Changes a boundary on this diagram, such as a drawn one's label, label corner or colour (3.39). */
@@ -69,7 +74,7 @@ const SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left];
 
 function ObjectNodeView({ id, data, selected }: NodeProps<ObjectFlowNode>) {
   const actions = useContext(CanvasActionsContext)!;
-  const { object, type, status, colour, statusColour, details, container, expand, minWidth, minHeight, leanixUrl, boundary, locked, asConnector } = data;
+  const { object, type, status, colour, statusColour, details, chosenAttributes, container, expand, minWidth, minHeight, leanixUrl, boundary, locked, asConnector } = data;
   const Icon = iconFor(type.icon);
   if (boundary) return <SubjectBoundary id={id} data={data} selected={!!selected} />;
   return (
@@ -93,6 +98,9 @@ function ObjectNodeView({ id, data, selected }: NodeProps<ObjectFlowNode>) {
         {actions.openDetails && <button onClick={actions.openDetails} title={tr('Show details')}><PanelRight size={15} aria-hidden /> {tr('Details')}</button>}
         {actions.canEdit && asConnector && !locked && (
           <button onClick={() => actions.drawAsConnector(id)} title={tr('Draw as lines between the objects it connects, on this diagram only')}><Spline size={15} aria-hidden /> {tr('Draw as connector')}</button>
+        )}
+        {actions.canEdit && !container && cardAttributeChoices(type.attributes).length > 0 && (
+          <CardAttributesMenu objectId={id} object={object} type={type} chosen={chosenAttributes} open={selected ? undefined : false} />
         )}
         {leanixUrl && <a className="button" href={leanixUrl} target="_blank" rel="noopener noreferrer" title={tr('Open this fact sheet in LeanIX')}><ExternalLink size={15} aria-hidden /> LeanIX</a>}
         {actions.canEdit && !locked && (
@@ -182,3 +190,44 @@ function SubjectBoundary({ id, data, selected }: { id: string; data: ObjectNodeD
 }
 
 export const ObjectNode = memo(ObjectNodeView);
+
+/**
+ * Chooses which attributes a card shows on this diagram, up to two, in the order ticked (3.41).
+ * Long text, web address, person and reference attributes are never offered.
+ */
+function CardAttributesMenu({ objectId, object, type, chosen, open: forced }: {
+  objectId: string; object: ModelObject; type: ObjectType; chosen: string[] | null; open: false | undefined;
+}) {
+  const actions = useContext(CanvasActionsContext)!;
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (forced === false) setOpen(false); }, [forced]);
+  const choices = cardAttributeChoices(type.attributes);
+  const shown = cardAttributesShown(type.attributes, object.attributes, chosen ?? undefined).map((a) => a.key);
+  const toggle = (key: string) => {
+    const next = shown.includes(key) ? shown.filter((k) => k !== key) : [...shown, key];
+    if (next.length <= CARD_ATTRIBUTES_MAX) actions.setCardAttributes(objectId, next);
+  };
+  return (
+    <div className="card-attributes">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} title={tr('Choose the attributes this card shows on this diagram')}>
+        <ListChecks size={15} aria-hidden /> {tr('Attributes')}
+      </button>
+      {open && (
+        <div className="card-attributes-menu nodrag nowheel" role="group" aria-label={tr('Attributes shown on {{name}}', { name: object.name })}>
+          <p className="muted">{tr('Choose up to two, shown in the order you tick them.')}</p>
+          {choices.map((a) => {
+            const on = shown.includes(a.key);
+            return (
+              <label key={a.key}>
+                <input type="checkbox" checked={on} disabled={!on && shown.length >= CARD_ATTRIBUTES_MAX} onChange={() => toggle(a.key)} /> {a.name}
+              </label>
+            );
+          })}
+          <button onClick={() => actions.setCardAttributes(objectId, null)} disabled={chosen === null} title={tr('Show the first two attributes that have a value, as a card does until you choose')}>
+            {tr('Back to default')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

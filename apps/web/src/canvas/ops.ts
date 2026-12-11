@@ -1,4 +1,4 @@
-import { withLineEnd, withLineLabel, withoutLinesTo, withoutMember, type ConnectorLine, type DiagramOpInput, type DiagramSettings } from '@flow-ea/shared';
+import { withCardAttributes, withLineEnd, withLineLabel, withoutLinesTo, withoutMember, type ConnectorLine, type DiagramOpInput, type DiagramSettings } from '@flow-ea/shared';
 import type { ModelRelationship } from '../session';
 
 export interface Placement { x: number; y: number; width: number; height: number }
@@ -76,6 +76,9 @@ export function applyLocal(
         break;
       case 'set_line_label':
         settings = { ...settings, lineLabels: withLineLabel(settings.lineLabels ?? {}, op.line, op.position) };
+        break;
+      case 'set_card_attributes':
+        settings = { ...settings, cardAttributes: withCardAttributes(settings.cardAttributes ?? {}, op.objectId, op.keys) };
         break;
     }
   }

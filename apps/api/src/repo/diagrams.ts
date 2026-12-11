@@ -1,6 +1,6 @@
 import {
   CARD_HEIGHT, CARD_WIDTH, DEFAULT_DIAGRAM_SETTINGS, derivedRelationshipTypes, diagramSettings, drawnAsCard, drawsConnector, familyAtEnd, familyOf, isConnectorType, isKindOf, placeableTypeIds, type ConnectorLine, type ConnectorModel, type DiagramOp, type DiagramOpInput, type DiagramSettings,
-  type DiagramEdited, type DiagramQuery, type DiagramSort, type DiagramType, diagramOp, connectorChoices, type ResolvedConnector, withLineEnd, withLineLabel, withoutMember, withoutLinesTo,
+  type DiagramEdited, type DiagramQuery, type DiagramSort, type DiagramType, diagramOp, connectorChoices, type ResolvedConnector, withLineEnd, withLineLabel, withCardAttributes, withoutMember, withoutLinesTo,
   HIERARCHY_MAX_CARDS, hierarchicalRelationshipTypes, hierarchyPositions, hierarchyRootTypeIds, walkHierarchy, type HierarchyEnds, type HierarchyLinks, type HierarchyRequest,
   ACCESS, hasAccess, SUBJECT_MAX_CARDS, aroundBox, type NestedPlacement, boundarySize, centreWithin, drawnBoundary, insideBox,
 } from '@flow-ea/shared';
@@ -611,6 +611,12 @@ export async function applyOps(tx: Tx, ctx: Ctx, workspaceId: string, id: string
         const previous = settings.lineLabels[op.line] ?? null;
         settings = diagramSettings.parse({ ...settings, lineLabels: withLineLabel(settings.lineLabels, op.line, op.position) });
         inverse.unshift({ op: 'set_line_label', line: op.line, position: previous });
+        break;
+      }
+      case 'set_card_attributes': {
+        const previous = settings.cardAttributes[op.objectId] ?? null;
+        settings = diagramSettings.parse({ ...settings, cardAttributes: withCardAttributes(settings.cardAttributes, op.objectId, op.keys) });
+        inverse.unshift({ op: 'set_card_attributes', objectId: op.objectId, keys: previous });
         break;
       }
     }

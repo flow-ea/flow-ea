@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, CARD_WIDTH, LEANIX_LINK_ATTRIBUTE, usesLeanix, canContain, connectorOf, containmentChoices, dataModelEnds, drawnAsCard, drawnParentId, familyOf, hiddenWithin, isConnectorType, isDrawnBoundary, withoutLinesTo, type DrawnLine, lineLabelOf, nestedLayout, placeableTypeIds, type Boundary, type ConnectorLine, type ContainmentChoice, type DiagramOpInput, type RelationshipType, type NestedPlacement, type Metamodel, type ObjectType } from '@flow-ea/shared';
+import { CARD_HEIGHT, CARD_WIDTH, cardAttributesShown, isUnset, LEANIX_LINK_ATTRIBUTE, usesLeanix, canContain, connectorOf, containmentChoices, dataModelEnds, drawnAsCard, drawnParentId, familyOf, hiddenWithin, isConnectorType, isDrawnBoundary, withoutLinesTo, type DrawnLine, lineLabelOf, nestedLayout, placeableTypeIds, type Boundary, type ConnectorLine, type ContainmentChoice, type DiagramOpInput, type RelationshipType, type NestedPlacement, type Metamodel, type ObjectType } from '@flow-ea/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
   Background, BackgroundVariant, ConnectionMode, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, SelectionMode, useEdgesState, useKeyPress, useNodesState, useReactFlow,
@@ -130,28 +130,27 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
   }, [W, diagramId]);
 
   // Card contents, reused while nothing about the object changes, so unrelated cards do not re-render.
-  const cardCache = useRef(new WeakMap<ModelObject, { theme: string; data: ObjectNodeData }>());
-  const cardData = useCallback((o: ModelObject): ObjectNodeData | null => {
+  const cardCache = useRef(new WeakMap<ModelObject, { theme: string; chosen: string; data: ObjectNodeData }>());
+  const cardData = useCallback((o: ModelObject, chosen: readonly string[] | undefined): ObjectNodeData | null => {
     const type = metamodel.objectTypes.find((t) => t.id === o.objectTypeId);
     if (!type) return null;
+    const chosenKey = chosen ? JSON.stringify(chosen) : '';
     const hit = cardCache.current.get(o);
-    if (hit && hit.theme === theme) return hit.data;
+    if (hit && hit.theme === theme && hit.chosen === chosenKey) return hit.data;
     const status = type.statuses.find((s) => s.id === o.statusId) ?? null;
-    // A web address is no use as text on a card. A LeanIX fact sheet opens from the card's toolbar instead.
-    const details = type.attributes
-      .filter((a) => o.attributes[a.key] !== undefined && a.type !== 'user' && a.type !== 'reference' && a.type !== 'long_text' && a.type !== 'url')
-      .slice(0, 2)
-      .map((a) => {
-        const v = o.attributes[a.key];
-        return `${a.name}: ${Array.isArray(v) ? v.join(', ') : v === true ? tr('Yes') : v === false ? tr('No') : String(v)}`;
-      });
+    // The attributes chosen for this card on this diagram, or its first two (3.41). A chosen one with no value still shows.
+    const details = cardAttributesShown(type.attributes, o.attributes, chosen).map((a) => {
+      const v = o.attributes[a.key];
+      const text = isUnset(v) ? '–' : Array.isArray(v) ? v.join(', ') : v === true ? tr('Yes') : v === false ? tr('No') : String(v);
+      return `${a.name}: ${text}`;
+    });
     const data: ObjectNodeData = {
-      object: o, type, status, details, colour: colourOf(type),
+      object: o, type, status, details, chosenAttributes: chosen ? [...chosen] : null, colour: colourOf(type),
       leanixUrl: usesLeanix(metamodel) && !shared ? safeUrl(o.attributes[LEANIX_LINK_ATTRIBUTE.key]) : null,
       statusColour: status ? legibleColour(status.colour, panelBackground) : null,
       container: false, nested: false, minWidth: 120, minHeight: 60, expand: null, boundary: null, locked: false,
     };
-    cardCache.current.set(o, { theme, data });
+    cardCache.current.set(o, { theme, chosen: chosenKey, data });
     return data;
   }, [metamodel, theme, colourOf, panelBackground, shared]);
 
@@ -228,7 +227,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
       for (const id of entries) {
         const e = nesting?.get(id) ?? d.layout.elements.get(id);
         const o = d.objects.get(id);
-        const base = o && cardData(o);
+        const base = o && cardData(o, settings.cardAttributes?.[id]);
         if (!base || !e) continue;
         const parentId = nesting?.get(id)?.parentId ?? null;
         const hasChildren = nestedIds.has(id);
@@ -252,7 +251,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
         // A card being dragged stays under the pointer, even if someone else's change arrives meanwhile (N4).
         if (p && (p.dragging || settling.current.has(id))) { next.push(p); continue; }
         const sameExpand = p?.data.expand?.expanded === expand?.expanded && p?.data.expand?.count === expand?.count;
-        if (p && p.data.object === o && p.data.status === base.status && p.data.colour === base.colour && sameExpand && p.data.minWidth === minWidth && p.data.minHeight === minHeight && p.data.container === hasChildren && p.data.nested === !!parentId
+        if (p && p.data.object === o && p.data.status === base.status && p.data.details === base.details && p.data.colour === base.colour && sameExpand && p.data.minWidth === minWidth && p.data.minHeight === minHeight && p.data.container === hasChildren && p.data.nested === !!parentId
           && p.data.boundary === boundary && p.data.locked === locked && p.data.asConnector === asConnector
           && p.parentId === (parentId ?? undefined) && p.position.x === e.x && p.position.y === e.y && p.width === e.width && p.height === e.height) {
           next.push(p);
@@ -267,7 +266,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
       }
       return next;
     });
-  }, [d.layout.elements, d.objects, d.drill, cardData, setNodes, nesting, settings.boundaries, settings.showContainment, settings.collapsed, settings.hierarchy, placedChildren, nestTick, canEdit, diagramId, metamodel, subjectInfo, subjectId, boundaryData, isLocked]);
+  }, [d.layout.elements, d.objects, d.drill, cardData, setNodes, nesting, settings.boundaries, settings.showContainment, settings.collapsed, settings.hierarchy, settings.cardAttributes, placedChildren, nestTick, canEdit, diagramId, metamodel, subjectInfo, subjectId, boundaryData, isLocked]);
 
   // Membership of a ruled lane or boundary comes from the model, so objects go where it says (3.13).
   const typeOfId = useCallback((id: string) => metamodel.objectTypes.find((t) => t.id === id), [metamodel]);
@@ -981,6 +980,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
       if (canEdit) void d.send([removingBoundary(id)]);
     },
     setLineLabel: (line, position) => { if (canEdit) void d.send([{ op: 'set_line_label', line, position }]); },
+    setCardAttributes: (objectId, keys) => { if (canEdit) void d.send([{ op: 'set_card_attributes', objectId, keys }]); },
     renameLine: (line, text) => {
       setRenamingLine(null);
       if (line.startsWith(DRAWN_EDGE)) {

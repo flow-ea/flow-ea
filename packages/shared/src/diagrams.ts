@@ -130,6 +130,14 @@ export const hierarchyLinks = z.record(uuid, z.object({ parentId: uuid, relation
   .refine(hasNoCycles, 'A card cannot be drawn inside itself');
 export type HierarchyLinks = z.infer<typeof hierarchyLinks>;
 
+/** The most attributes a card shows, chosen or not (3.41). */
+export const CARD_ATTRIBUTES_MAX = 2;
+const cardAttributeKeys = z.array(z.string().min(1).max(200)).max(CARD_ATTRIBUTES_MAX)
+  .refine((keys) => new Set(keys).size === keys.length, 'An attribute can be chosen once');
+/** Attributes chosen for cards on one diagram, by object, in the order they were picked (3.41). A card not listed shows its first two. */
+export const cardAttributes = z.record(uuid, cardAttributeKeys)
+  .refine((r) => Object.keys(r).length <= 5000, 'Too many cards with chosen attributes');
+
 export const diagramSettings = z.object({
   lineShape: z.enum(LINE_SHAPES).default('curved'),
   snapToGrid: z.boolean().default(true),
@@ -154,6 +162,7 @@ export const diagramSettings = z.object({
   lineEnds: z.record(lineKey, lineEndPair).refine((r) => Object.keys(r).length <= 20000, 'Too many fixed line ends').default({}),
   /** Labels moved along their lines by hand, by line. A label not listed sits at its line's middle (3.36). */
   lineLabels: z.record(lineKey, lineLabelPosition).refine((r) => Object.keys(r).length <= 20000, 'Too many moved labels').default({}),
+  cardAttributes: cardAttributes.default({}),
 }).strict();
 export type DiagramSettings = z.infer<typeof diagramSettings>;
 
@@ -171,6 +180,35 @@ export function withLineLabel(labels: DiagramSettings['lineLabels'], line: strin
   if (position === null) delete next[line]; else next[line] = position;
   return next;
 }
+/** The chosen attributes after one card's choice, or with null back to its first two. Used by both the canvas and the API (3.41). */
+export function withCardAttributes(chosen: DiagramSettings['cardAttributes'], objectId: string, keys: readonly string[] | null): DiagramSettings['cardAttributes'] {
+  const next = { ...chosen };
+  if (keys === null) delete next[objectId]; else next[objectId] = [...keys];
+  return next;
+}
+
+/**
+ * Attributes a card can show (3.41). Long text, web addresses, people and references are never
+ * shown on a card: long text does not fit, a LeanIX fact sheet opens from the card's toolbar instead,
+ * and people and references are ids rather than text.
+ */
+export function cardAttributeChoices<A extends { key: string; type: string }>(attributes: readonly A[]): A[] {
+  return attributes.filter((a) => a.type !== 'long_text' && a.type !== 'url' && a.type !== 'user' && a.type !== 'reference');
+}
+
+/**
+ * The attributes a card shows, in order (3.41): those chosen for it on this diagram, even where the
+ * object has no value, or with none chosen, the first two in the type's order that the object has a value for.
+ * A chosen attribute no longer in the type, or no longer one a card can show, is left out.
+ */
+export function cardAttributesShown<A extends { key: string; type: string }>(
+  attributes: readonly A[], values: Readonly<Record<string, unknown>>, chosen: readonly string[] | undefined,
+): A[] {
+  const choices = cardAttributeChoices(attributes);
+  if (chosen) return chosen.flatMap((key) => choices.filter((a) => a.key === key)).slice(0, CARD_ATTRIBUTES_MAX);
+  return choices.filter((a) => values[a.key] !== undefined).slice(0, CARD_ATTRIBUTES_MAX);
+}
+
 export const DEFAULT_DIAGRAM_SETTINGS: DiagramSettings = diagramSettings.parse({});
 
 /**
@@ -233,6 +271,8 @@ export const diagramOp = z.discriminatedUnion('op', [
   z.object({ op: z.literal('set_line_end'), line: lineKey, end: z.enum(LINE_ENDS), position: lineEndPosition.nullable() }).strict(),
   /** Moves a line's label along it, or with null puts it back at the middle (3.36). */
   z.object({ op: z.literal('set_line_label'), line: lineKey, position: lineLabelPosition.nullable() }).strict(),
+  /** Chooses the attributes one card shows on this diagram, or with null goes back to its first two (3.41). */
+  z.object({ op: z.literal('set_card_attributes'), objectId: id, keys: cardAttributeKeys.nullable() }).strict(),
 ]);
 export type DiagramOp = z.output<typeof diagramOp>;
 export type DiagramOpInput = z.input<typeof diagramOp>;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { withoutLinesTo } from '@flow-ea/shared';
 import { depthOf, drawnBoundaryAt, drawnParentAt, isMember, lanesFor, nestedIn, reconcileBoundaries, regroup, renest, withoutBoundary } from './boundaries';
 import { hiddenWithin, nestedLayout } from '@flow-ea/shared';
-import { DEFAULT_DIAGRAM_SETTINGS } from '@flow-ea/shared';
+import { cardAttributesShown, DEFAULT_DIAGRAM_SETTINGS } from '@flow-ea/shared';
 import { align, distribute, gridBelow, gridLayout, layeredLayout, type Positioned } from './layout';
 import { applyLocal, type CanvasLayout } from './ops';
 import { endGlyph } from './RelationshipEdge';
@@ -100,6 +100,22 @@ describe('applyLocal', () => {
   it('updates settings', () => {
     expect(applyLocal(start, [{ op: 'update_settings', settings: { gridSize: 40 } }], rels).settings.gridSize).toBe(40);
   });
+  it('3.41: a card shows its first two attributes with values until some are chosen, then those in the order picked', () => {
+    const attributes = [
+      { key: 'notes', type: 'long_text' }, { key: 'owner', type: 'user' }, { key: 'site', type: 'url' }, { key: 'uses', type: 'reference' },
+      { key: 'tier', type: 'select' }, { key: 'cost', type: 'number' }, { key: 'live', type: 'boolean' }, { key: 'since', type: 'date' },
+    ];
+    const values = { notes: 'x', owner: 'u', site: 'https://a', uses: 'r', cost: 3, live: true };
+    const keys = (chosen?: string[]) => cardAttributesShown(attributes, values, chosen).map((a) => a.key);
+    expect(keys()).toEqual(['cost', 'live']);
+    expect(keys(['since', 'tier'])).toEqual(['since', 'tier']);
+    expect(keys([])).toEqual([]);
+    expect(keys(['notes', 'gone', 'cost'])).toEqual(['cost']);
+    const local = applyLocal(start, [{ op: 'set_card_attributes', objectId: 'a', keys: ['tier'] }], rels);
+    expect(local.settings.cardAttributes).toEqual({ a: ['tier'] });
+    expect(applyLocal(local, [{ op: 'set_card_attributes', objectId: 'a', keys: null }], rels).settings.cardAttributes).toEqual({});
+  });
+
   it('3.39: removing an object takes it out of a drawn boundary, and leaves the settings alone if it was in none', () => {
     const drawn = { id: 'd', kind: 'boundary' as const, label: '', x: 0, y: 0, width: 100, height: 100, rule: null, members: ['a', 'b'] };
     const s = applyLocal({ ...start, settings: { ...DEFAULT_DIAGRAM_SETTINGS, boundaries: [drawn] } }, [{ op: 'remove_object', objectId: 'a' }], rels);

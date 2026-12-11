@@ -325,6 +325,26 @@ describe('undo', () => {
     expect((await s.viewer.post(`${s.W}/diagrams/${d.id}/ops`, { ops: [{ op: 'set_line_label', line: real, position: 0.3 }] })).status).toBe(403);
   });
 
+  it('3.41: chooses up to two attributes for one card on one diagram, undoes the choice, and goes back to the first two', async () => {
+    const s = await setup('u341-');
+    const app = await s.object(s.app, 'CRM');
+    const d = await s.diagram();
+    ok(await s.ops(d.id, [place(app)]));
+    const chosen = async () => (await s.load(d.id)).diagram.settings.cardAttributes;
+    expect(await chosen()).toEqual({});
+    const set = ok(await s.ops(d.id, [{ op: 'set_card_attributes', objectId: app, keys: ['owner', 'tier'] }]));
+    expect(set.inverse).toEqual([{ op: 'set_card_attributes', objectId: app, keys: null }]);
+    expect(await chosen()).toEqual({ [app]: ['owner', 'tier'] });
+    const again = ok(await s.ops(d.id, [{ op: 'set_card_attributes', objectId: app, keys: [] }]));
+    expect(again.inverse).toEqual([{ op: 'set_card_attributes', objectId: app, keys: ['owner', 'tier'] }]);
+    ok(await s.ops(d.id, [{ op: 'set_card_attributes', objectId: app, keys: null }]));
+    expect(await chosen()).toEqual({});
+    for (const keys of [['a', 'b', 'c'], ['a', 'a'], [''], 'owner']) {
+      expect((await s.admin.post(`${s.W}/diagrams/${d.id}/ops`, { ops: [{ op: 'set_card_attributes', objectId: app, keys }] })).status).toBe(400);
+    }
+    expect((await s.viewer.post(`${s.W}/diagrams/${d.id}/ops`, { ops: [{ op: 'set_card_attributes', objectId: app, keys: ['owner'] }] })).status).toBe(403);
+  });
+
     it('keeps a removed edge removed when an object is undone back', async () => {
     const s = await setup('u2-');
     const app = await s.object(s.app, 'CRM');
