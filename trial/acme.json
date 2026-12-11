@@ -1,0 +1,96 @@
+{
+  "organisation": "Acme",
+  "metamodel": "enterprise-basics",
+  "liveWorkspace": "Live",
+  "editingWorkspace": "Acme editing",
+  "members": [
+    { "username": "architect", "roles": ["architect"] },
+    { "username": "viewer", "roles": ["viewer"] }
+  ],
+  "objects": [
+    { "type": "Business Capability", "name": "Customer Management", "status": "Live", "attributes": { "Strategic importance": "Differentiating" } },
+    { "type": "Business Capability", "name": "Order Management", "status": "Live", "attributes": { "Strategic importance": "Differentiating" } },
+    { "type": "Business Capability", "name": "Billing and Invoicing", "status": "Live", "attributes": { "Strategic importance": "Enabling" } },
+    { "type": "Business Capability", "name": "Inventory Management", "status": "Live", "attributes": { "Strategic importance": "Enabling" } },
+    { "type": "Business Capability", "name": "Fulfilment and Shipping", "status": "Live", "attributes": { "Strategic importance": "Enabling" } },
+    { "type": "Business Capability", "name": "Financial Reporting", "status": "Live", "attributes": { "Strategic importance": "Commodity" } },
+    { "type": "Business Capability", "name": "Customer Analytics", "status": "Proposed", "attributes": { "Strategic importance": "Differentiating" } },
+
+    { "type": "Application", "name": "Acme CRM", "status": "Live", "attributes": { "Owner": "@architect", "Criticality": "High", "Documentation": "https://example.com/acme/crm" } },
+    { "type": "Application", "name": "Customer Portal", "status": "Live", "attributes": { "Owner": "@architect", "Criticality": "High" } },
+    { "type": "Application", "name": "Order Hub", "status": "Live", "attributes": { "Owner": "@admin", "Criticality": "High", "Documentation": "https://example.com/acme/order-hub" } },
+    { "type": "Application", "name": "Billing Engine", "status": "Live", "attributes": { "Owner": "@admin", "Criticality": "High" } },
+    { "type": "Application", "name": "Warehouse Manager", "status": "Live", "attributes": { "Criticality": "Medium" } },
+    { "type": "Application", "name": "Shipping Gateway", "status": "Live", "attributes": { "Criticality": "Medium" } },
+    { "type": "Application", "name": "Finance Ledger", "status": "Live", "attributes": { "Criticality": "Medium" } },
+    { "type": "Application", "name": "Legacy ERP", "status": "Deprecated", "attributes": { "Criticality": "Low" } },
+    { "type": "Application", "name": "Insights Platform", "status": "Proposed", "attributes": { "Owner": "@architect", "Criticality": "Medium" } },
+
+    { "type": "Technology", "name": "PostgreSQL 16", "status": "Live", "attributes": { "End of support": "2028-11-09" } },
+    { "type": "Technology", "name": "Oracle Database 11g", "status": "Deprecated", "attributes": { "End of support": "2020-12-31" } },
+    { "type": "Technology", "name": "Kubernetes", "status": "Live", "attributes": {} },
+    { "type": "Technology", "name": "Java 8", "status": "Deprecated", "attributes": { "End of support": "2026-12-31" } },
+    { "type": "Technology", "name": "Java 21", "status": "Live", "attributes": { "End of support": "2031-09-30" } },
+    { "type": "Technology", "name": "Node.js 22", "status": "Live", "attributes": { "End of support": "2027-04-30" } }
+  ],
+  "relationships": [
+    { "source": "Acme CRM", "type": "realises", "target": "Customer Management" },
+    { "source": "Customer Portal", "type": "supports", "target": "Customer Management" },
+    { "source": "Customer Portal", "type": "supports", "target": "Order Management" },
+    { "source": "Order Hub", "type": "realises", "target": "Order Management" },
+    { "source": "Billing Engine", "type": "realises", "target": "Billing and Invoicing" },
+    { "source": "Legacy ERP", "type": "supports", "target": "Billing and Invoicing" },
+    { "source": "Legacy ERP", "type": "supports", "target": "Inventory Management" },
+    { "source": "Warehouse Manager", "type": "realises", "target": "Inventory Management" },
+    { "source": "Shipping Gateway", "type": "realises", "target": "Fulfilment and Shipping" },
+    { "source": "Warehouse Manager", "type": "supports", "target": "Fulfilment and Shipping" },
+    { "source": "Finance Ledger", "type": "realises", "target": "Financial Reporting" },
+    { "source": "Insights Platform", "type": "realises", "target": "Customer Analytics" },
+
+    { "source": "Customer Portal", "type": "integrates with", "target": "Acme CRM", "attributes": { "Protocol": "REST" } },
+    { "source": "Customer Portal", "type": "integrates with", "target": "Order Hub", "attributes": { "Protocol": "REST" } },
+    { "source": "Order Hub", "type": "integrates with", "target": "Billing Engine", "attributes": { "Protocol": "Events" } },
+    { "source": "Order Hub", "type": "integrates with", "target": "Warehouse Manager", "attributes": { "Protocol": "Events" } },
+    { "source": "Warehouse Manager", "type": "integrates with", "target": "Shipping Gateway", "attributes": { "Protocol": "REST" } },
+    { "source": "Billing Engine", "type": "integrates with", "target": "Finance Ledger", "attributes": { "Protocol": "File transfer" } },
+    { "source": "Legacy ERP", "type": "integrates with", "target": "Finance Ledger", "attributes": { "Protocol": "File transfer" } },
+    { "source": "Insights Platform", "type": "integrates with", "target": "Acme CRM", "attributes": { "Protocol": "REST" } },
+
+    { "source": "Acme CRM", "type": "runs on", "target": "Java 21" },
+    { "source": "Acme CRM", "type": "runs on", "target": "PostgreSQL 16" },
+    { "source": "Customer Portal", "type": "runs on", "target": "Node.js 22" },
+    { "source": "Customer Portal", "type": "runs on", "target": "Kubernetes" },
+    { "source": "Order Hub", "type": "runs on", "target": "Java 21" },
+    { "source": "Order Hub", "type": "runs on", "target": "Kubernetes" },
+    { "source": "Order Hub", "type": "runs on", "target": "PostgreSQL 16" },
+    { "source": "Billing Engine", "type": "runs on", "target": "Java 8" },
+    { "source": "Billing Engine", "type": "runs on", "target": "Oracle Database 11g" },
+    { "source": "Warehouse Manager", "type": "runs on", "target": "Java 21" },
+    { "source": "Shipping Gateway", "type": "runs on", "target": "Node.js 22" },
+    { "source": "Finance Ledger", "type": "runs on", "target": "PostgreSQL 16" },
+    { "source": "Legacy ERP", "type": "runs on", "target": "Oracle Database 11g" },
+    { "source": "Legacy ERP", "type": "runs on", "target": "Java 8" }
+  ],
+  "diagrams": [
+    {
+      "name": "Acme application landscape",
+      "type": "Application landscape",
+      "description": "Acme's applications, how they integrate, and what they run on.",
+      "rows": [
+        ["Customer Portal", "Acme CRM", "Insights Platform"],
+        ["Order Hub", "Billing Engine", "Finance Ledger", "Legacy ERP"],
+        ["Warehouse Manager", "Shipping Gateway"],
+        ["Kubernetes", "Node.js 22", "Java 21", "Java 8", "PostgreSQL 16", "Oracle Database 11g"]
+      ]
+    },
+    {
+      "name": "Acme capability map",
+      "type": "Capability map",
+      "description": "Which applications support each of Acme's capabilities.",
+      "rows": [
+        ["Customer Management", "Order Management", "Billing and Invoicing", "Inventory Management", "Fulfilment and Shipping", "Financial Reporting", "Customer Analytics"],
+        ["Acme CRM", "Customer Portal", "Order Hub", "Billing Engine", "Legacy ERP", "Warehouse Manager", "Shipping Gateway", "Finance Ledger", "Insights Platform"]
+      ]
+    }
+  ]
+}
