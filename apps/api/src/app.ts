@@ -79,6 +79,8 @@ const noContent = (reply: FastifyReply): null => { reply.status(204); return nul
 
 export function buildApp(deps: {
   pool: Db; verifyToken: VerifyToken; logger?: boolean; version?: string; fetch?: Fetch;
+  /** Running on the in-memory database, which health reports so that the trial's seed never writes elsewhere. */
+  embedded?: boolean;
   /** Hands out review runs across organisations (14.14). Without it, the agent worker gets none. */
   workerPool?: Db;
   /** The Keycloak client of the agent worker's service account. */
@@ -258,7 +260,7 @@ export function buildApp(deps: {
   const sendFile = (reply: FastifyReply, type: string, filename: string, body: AsyncGenerator<string>) =>
     reply.type(type).header('content-disposition', `attachment; filename="${filename}"`).send(Readable.from(body));
 
-  app.get('/api/health', async () => ({ status: 'ok', version: deps.version ?? 'dev' }));
+  app.get('/api/health', async () => ({ status: 'ok', version: deps.version ?? 'dev', ...(deps.embedded ? { embedded: true } : {}) }));
 
   // ---- Identity, organisations, members, workspaces
 

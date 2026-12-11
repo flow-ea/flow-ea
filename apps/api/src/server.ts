@@ -28,6 +28,7 @@ const app = buildApp({
   pool,
   logger: true,
   version: process.env.APP_VERSION ?? 'dev',
+  embedded: config.database.mode === 'embedded',
   verifyToken: keycloakVerifier({ issuer: config.oidcIssuer, jwksUrl: config.oidcJwksUrl, audience: config.oidcAudience }),
   workerPool,
   agentClientId: config.agentClientId,

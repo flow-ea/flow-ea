@@ -31,6 +31,42 @@ The web app is at http://localhost:5173, with hot reload. The API runs an embedd
 
 Stop the full stack first with `docker compose stop`, because both use ports 3000 and 8180. If `npm run dev` was started while the full stack was running, Keycloak can then refuse connections. To fix that, run `docker compose -f docker-compose.dev.yml down` and start again. The embedded database is development-only: it has to be requested with `DATABASE_MODE=embedded`, and the API refuses it in production.
 
+## Try it with sample data
+
+**You need:**
+
+- **Node.js and npm.** Use Node.js 24, the version the images are built with.
+- **Docker, running.** The trial uses it for one thing, Keycloak, which handles sign-in. `npm run trial` starts Keycloak itself from `docker-compose.dev.yml`, so you don't need to set anything up in Docker. The trial can't run without it, because the API accepts only Keycloak's tokens and the web app signs people in through Keycloak's page. The database and events need no Docker: the database runs in memory inside the API, and events go to its log.
+- **A clone of this repository.** The published images are private, so you can't try Flow from them alone.
+- **Ports 3000, 5173 and 8180 free.** The full stack uses 3000 and 8180, so stop it first with `docker compose stop`. The test stack uses other ports and can stay running.
+- **Internet access**, to install packages, pull the Keycloak image the first time, and read metamodels from the model library.
+
+```sh
+npm install
+npm run trial
+```
+
+This runs the same in-memory setup as `npm run dev`, but without reloading the API on file changes, and fills it with a sample organisation, Acme, from `trial/acme.json`:
+
+- the `enterprise-basics` metamodel, from the copy in `packages/shared/fixtures`
+- 22 applications, capabilities and technologies, the relationships between them, and two diagrams
+- `Live` marked Live, with `Acme editing` as its editing workspace
+- `admin` as Administrator, `architect` as Architect and `viewer` as Viewer
+
+Open http://localhost:5173 once the `seed` line reports that Acme was added, and sign in with a development sign-in below. Stop it with Ctrl+C, and stop Keycloak with `docker compose -f docker-compose.dev.yml down`. Acme is added again on every start, so each trial starts from the same data.
+
+The seed works through the API, as people would, and refuses an API that is not on the in-memory database, so it never writes into the full stack.
+
+**Included:** modelling, the catalogue and its lists, diagrams and their editing tools, exploration, the metamodel and its editor, workspaces and the archive, history, imports and exports, share links, live editing between people signed in at once, adding members (Keycloak's accounts are made, but kept only until it stops), and company sign-in through the development realm's stand-in provider. The model library needs internet access, as it reads from GitHub.
+
+**Not included:**
+
+- **The AI features.** Reviews against sources (14.5 to 14.26) and governance tasks (14.27 to 14.33) are carried out by the agent worker, which `npm run trial` does not start. Their pages are there, but no run can start until an AI endpoint is connected in **Settings**, and even then runs stay queued without the worker. To try them, run `npm run dev:agent -w @flow-ea/api` beside the trial, enter an AI endpoint and key in **Settings**, and register MCP servers as sources for reviews. Governance tasks need no sources. All of this is lost when the trial stops, like everything else.
+- **Promotion to Live.** `enterprise-basics` has no type that carries change, so there are no initiatives, and changes in `Acme editing` cannot be promoted to Live. Import a metamodel with an initiative type to try it.
+- **LeanIX.** The connector is there, but it needs a LeanIX workspace and token of your own.
+- **Event publishing.** Events go to the API's log instead of RedPanda.
+- **Anything kept.** Everything is held in memory and lost when the trial stops, Keycloak's accounts included. For a stack that keeps its data, see [Run it](#run-it).
+
 ## Development sign-ins
 
 The realm in `infra/keycloak/flow-ea-realm.json` seeds `admin`, `architect`, `viewer` and `outsider`, each with the password `<username>-dev`. Roles belong to an organisation, not to these accounts:

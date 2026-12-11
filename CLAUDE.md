@@ -17,6 +17,7 @@ The main Docker stack (project `flow-ea`, http://localhost:8080) holds the user'
 
 ```sh
 npm run dev                # PGlite in-memory database and hot reload at :5173. Keycloak still runs in Docker. Data is lost on every API restart
+npm run trial              # the same without API reload, seeded with Acme from trial/acme.json by scripts/trial-seed.mjs
 npm run build
 npm run typecheck          # also builds @flow-ea/shared. There is no lint script
 npm test                   # shared, API and web

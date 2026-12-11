@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:embedded": "TEST_DB=embedded vitest run",
     "dev": "tsx watch --env-file=dev.env src/server.ts",
+    "trial": "tsx --env-file=dev.env src/server.ts",
     "dev:agent": "tsx watch --env-file=dev.env --env-file=agent.dev.env src/agentWorker.ts"
   },
   "dependencies": {
