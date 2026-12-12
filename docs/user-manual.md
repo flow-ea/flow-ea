@@ -218,6 +218,22 @@ Types with a key assigned can be created by pressing that key. **Shift+N** asks 
 - **Auto layout** arranges everything. **Undo** covers it as one step.
 - **Pan** by holding **Space** and dragging. **Zoom** by scrolling or with the controls at the bottom left. **Map** shows an overview.
 
+### Choose what a card shows
+
+A card always shows the object's name, its type and, if it has one, its status. Below those it shows up to two attributes, such as **Lifecycle: Active**.
+
+Until you choose, a card shows the first two attributes, in the order the metamodel lists them, that the object has a value for. So two cards of the same type can show different attributes.
+
+To choose, select the card and choose **Attributes** from its toolbar:
+
+- Tick up to two attributes. They show in the order you tick them. Untick both to show none.
+- A ticked attribute shows even when the object has no value for it, as a dash.
+- **Back to default** returns the card to its first two attributes with values.
+
+Some attributes are never offered and never shown on a card: **long text**, **web address**, **person** and **reference** attributes. Long text doesn't fit on a card, and the others are links rather than text. Open the object's details to see them.
+
+The choice belongs to that card on that diagram only. Other diagrams showing the same object, and other cards of the same type, are unchanged. It is kept if you take the card off and put it back, others see it straight away, share links show it, and **Undo** reverses it. A card holding other cards, and a subject's boundary, show no attributes, so they have no **Attributes** choice. You need to be able to edit the diagram to choose.
+
 ### Draw a relationship
 
 Hover over a card and drag from one of its dots to another card. Dropping anywhere on the card works.
