@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Flow is an enterprise architecture modelling tool with no built-in notation: an Administrator defines a metamodel (object, relationship and diagram types, containment rules), and users can only model and draw what it allows. Read `docs/requirements.md` (numbered stories such as 3.8, cited in code comments and test names), `docs/phased-plan.md` (what is built, decisions and known gaps) and `docs/operations.md` (install, backup, restore, upgrade).
+Flow is an enterprise architecture modelling tool with no built-in notation: an Administrator defines a metamodel (object, relationship and diagram types, containment rules), and users can only model and draw what it allows. Read `docs/requirements.md` (numbered stories such as 3.8, cited in code comments and test names), `docs/phased-plan.md` (what is built, decisions and known gaps) and the operations pages of the documentation site, `apps/docs/src/content/docs/operations/` (install, backup, restore, upgrade).
 
 ## Protecting the main stack
 
@@ -22,7 +22,9 @@ npm run build
 npm run typecheck          # also builds @flow-ea/shared. There is no lint script
 npm test                   # shared, API and web
 npm run test:embedded      # API tests on PGlite, no Docker needed
-npm run schema -w @flow-ea/shared  # rewrite docs/metamodel.schema.json after changing the metamodel file format
+npm run schema -w @flow-ea/shared  # rewrite apps/docs/public/metamodel.schema.json after changing the metamodel file format
+npm run build -w @flow-ea/docs     # the documentation site, failing on a broken link between its pages. npm run dev serves it at :5173/docs/
+npm run screenshots -w @flow-ea/docs [-- canvas ...]  # retake its screenshots from a running npm run trial (English, light theme)
 npm run dev:agent -w @flow-ea/api  # the agent worker beside npm run dev (reviews against sources)
 
 # A single test (build shared first: the apps import its dist)
@@ -33,7 +35,7 @@ npm test -w @flow-ea/web -- src/canvas/canvas.test.ts
 # Browser tests against the test stack. `up` rebuilds images, so re-run it after changing code
 scripts/test-stack.sh up
 export WEB_URL=http://localhost:18080 KEYCLOAK_URL=http://localhost:18180 KAFKA_BROKERS=localhost:29092
-npx playwright test announcement canvas connectors exploration governance leanix live login members promotion reviews root sso subject -g "part of the test name"
+npx playwright test announcement canvas connectors docs exploration governance leanix live login members promotion reviews root sso subject -g "part of the test name"
 npx playwright test performance
 node scripts/smoke.mjs
 scripts/test-stack.sh down
@@ -85,14 +87,22 @@ An npm workspace: `packages/shared` (zod schemas and rules, used by both sides),
 
 **Governance tasks.** People holding the `governance` role, and nobody else, define tasks that the same worker carries out on objects or on whole diagrams, with sources only if given any (14.27 to 14.33). A run is a `review_runs` row and a finding a `findings` row, both marked `governance`, so a query for reviews must leave those out (`NOT governance`). Findings have no owner and are shared, and applying one needs no role that edits the model. SQL and checks are in `repo/governance.ts`, which shares `applyFinding`, evidence and the trace with `repo/reviews.ts`. Routes are under `…/governance` in `reviewRoutes.ts`, and the prompt is `governancePrompt` in `agent/prompt.ts`. `deleteDiagram` closes a diagram's open findings.
 
+**Documentation.** `apps/docs` is an Astro Starlight site (16.6) for people using and running Flow: the user guide, running Flow and the metamodel file format, one page per topic, with French and Polish under `fr/` and `pl/` beside the English pages, which are the source. The web image builds it into `/docs`, which nginx serves publicly without the app's page as a fallback. Its colours are `TOKENS` from `packages/shared`, mapped onto Starlight's in `Head.astro`. The app's Help opens the page about the screen through `helpTopicFor` in `apps/web/src/help.ts`, and `help.test.ts` fails if a topic it names is not a page and heading there. Developer documents stay in `docs/`.
+
 **Migrations.** Numbered SQL files in `apps/api/migrations`, applied in order by `migrate.ts`, and run by the `migrate` service in Compose. PGlite runs the same files, so they must work on both. `diagramSettings` is a strict zod object stored as JSON: a new setting needs a default rather than a migration.
 
 ## Conventions
 
 - Every list of objects or relationships must have the catalogue's filter panel, the tree of object types with their relationship types beneath (`CatalogueTree`), as the rule at the top of `docs/requirements.md` and story 4.10 require. A new list is not done without it.
 - When behaviour changes, update the story in `docs/requirements.md`, and record the decision under the phase's notes in `docs/phased-plan.md`. Browser and API test names cite story numbers.
+- A change is not done until the documentation site says what it changes, as the rule at the top of `docs/requirements.md` and N20 require. Its pages are in `apps/docs/src/content/docs/`:
+  - What people see or do (a screen, a control, a role, a rule they meet): the page about it under `user-guide/`. A new screen also gets a Help topic in `apps/web/src/help.ts`.
+  - How Flow is installed, configured, run or recovered (an environment variable, a Compose service, a port, nginx, the Keycloak realms, backup and restore, a connector or the agent worker): the page under `operations/`. A change an existing installation must act on, such as a step by hand, a new secret or a migration that cannot be undone, also gets a note in `operations/upgrade.md`.
+  - The metamodel file format: `reference/metamodel-format.md`, and `npm run schema -w @flow-ea/shared`.
+  - French and Polish pages under `fr/` and `pl/`, where a page has them, change with the English, using the words of the interface's own translations in `apps/web/public/locales/`. A page without them falls back to English.
+  - Link between pages with absolute paths under `/docs/`, which the build checks. Screenshots are English only, taken from the trial's Acme data by `apps/docs/scripts/screenshots.mjs` into `apps/docs/src/assets/screenshots/`: when a screen they show changes, retake them rather than editing images by hand, and add a new one to that script's list.
 - After adding or changing interface text, run `npm run translations -w @flow-ea/web`, which adds it to `en.json` and lists what French and Polish lack, then translate those entries, and correct English's `_one` forms by hand.
 - `.github/workflows/images.yml` runs typecheck and the shared, web and embedded API tests, then builds and publishes both images to GHCR (private, amd64). Pull requests publish nothing. The web image reads `KEYCLOAK_URL` at container start (`apps/web/40-flow-ea-config.sh` writes `/config.js`), with no address built in.
 - `docker-compose.server.yml` is the server stack: no TLS of its own (Nginx Proxy Manager on another machine forwards everything to the web container, whose `nginx.conf` passes `/auth` to Keycloak and refuses its administration), Keycloak in production mode at `/auth`, Watchtower applying `main` nightly. There is no `migrate` service there, because Watchtower replaces single containers, so the API migrates as it starts. Its realm is `infra/keycloak/flow-ea-realm.server.json`, separate from the development one, so a change to one may need making in the other.
-- Releases bump `FLOW_EA_VERSION` in `docker-compose.yml` (its default, repeated across services) and in `.env.example`. Test stacks use `FLOW_EA_TAG_SUFFIX` so that they do not overwrite real image tags.
+- Releases bump `FLOW_EA_VERSION` in `docker-compose.yml` (its default, repeated across services) and in `.env.example`, and the version the documentation's home page (`apps/docs/src/content/docs/index.mdx`) says it covers. Test stacks use `FLOW_EA_TAG_SUFFIX` so that they do not overwrite real image tags.
 - In the test stack, `up` rebuilds only `api` and `web`. A new test seeded with its own types avoids changing what other tests rely on, since the Playwright specs share one seeded organisation per file.

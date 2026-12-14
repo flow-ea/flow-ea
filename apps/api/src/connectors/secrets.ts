@@ -3,7 +3,7 @@ import { conflict } from '../errors.js';
 
 const key = () => {
   const secret = process.env.CONNECTOR_SECRET_KEY;
-  if (!secret) throw conflict('This server has no CONNECTOR_SECRET_KEY, so it cannot store API tokens. See docs/operations.md');
+  if (!secret) throw conflict('This server has no CONNECTOR_SECRET_KEY, so it cannot store API tokens. See /docs/operations/install/#how-saved-credentials-are-encrypted');
   return createHash('sha256').update(secret).digest();
 };
 

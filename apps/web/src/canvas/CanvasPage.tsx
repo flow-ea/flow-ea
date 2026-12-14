@@ -19,6 +19,7 @@ import { SubjectDiagramDialog } from '../components/SubjectTypes';
 import { safeUrl } from '../lib/links';
 import { useSession, type ModelObject, type ModelRelationship } from '../session';
 import { legibleColour, ThemeSelect, TOKENS, useTheme } from '../theme';
+import { HelpLink } from '../components/HelpLink';
 import './canvas.css';
 import { depthOf, nestedIn, reconcileBoundaries, regroup, renest, withoutBoundary } from './boundaries';
 import { DrawBoundary, type DrawnRect } from './DrawBoundary';
@@ -1386,6 +1387,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
               <span className="divider" />
               {canEdit && !shared && <ShareButton diagramId={diagramId} view={() => ({ ...flow.getViewport(), selection: selectedNodes.map((n) => n.id) })} />}
               {!shared && <ExportMenu diagramId={diagramId} name={d.info.name} onImage={(format, t) => exportDiagramImage(flow.getNodes(), format, t, theme, d.info!.name)} />}
+              {!shared && <HelpLink />}
               <ThemeSelect />
               {!shared && <button aria-label={showPalette ? tr('Hide palette') : tr('Show palette')} aria-pressed={showPalette} title={tr('Palette')} onClick={() => setShowPalette(!showPalette)}><PanelLeft size={16} aria-hidden /></button>}
               {!shared && <button aria-label={showDetails ? tr('Hide details') : tr('Show details')} aria-pressed={showDetails} title={tr('Details')} onClick={() => setShowDetails(!showDetails)}><PanelRight size={16} aria-hidden /></button>}

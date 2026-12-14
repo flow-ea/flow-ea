@@ -21,7 +21,7 @@ export interface SignInDeps { publicUrl: string | null; fetch?: typeof fetch }
 const target = (s: signIns.SignInSource): SignInTarget => ({ name: s.name, url: s.url, allowPrivate: s.allowPrivate, scope: s.scope });
 
 export function callbackUrl(publicUrl: string | null): string {
-  if (!publicUrl) throw conflict('This server has no PUBLIC_URL, so nobody can sign in to sources. See docs/operations.md');
+  if (!publicUrl) throw conflict('This server has no PUBLIC_URL, so nobody can sign in to sources. See /docs/operations/reviews-against-sources/');
   return `${publicUrl}${CONNECT_CALLBACK_PATH}`;
 }
 

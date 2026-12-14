@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 URL="${1:-}"
 for f in docker-compose.server.yml infra/postgres/01-init.sh infra/keycloak/flow-ea-realm.server.json infra/keycloak/themes/flow-ea/login/theme.properties infra/backup/backup-loop.sh; do
-  [ -f "$f" ] || { echo "$f is missing or is not a file. Copy it from the repository, and see \"Run it on a server\" in docs/operations.md." >&2; exit 1; }
+  [ -f "$f" ] || { echo "$f is missing or is not a file. Copy it from the repository, and see \"Run it on a server\" in the documentation, at /docs/operations/server/ on any Flow." >&2; exit 1; }
 done
 if [ ! -f .env ]; then
   case "$URL" in
@@ -68,7 +68,7 @@ docker compose exec -T keycloak sh -c '
   /opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kc.cfg --server http://localhost:8080/auth --realm master --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" &&
   /opt/keycloak/bin/kcadm.sh update realms/master --config /tmp/kc.cfg -s attributes.frontendUrl=http://localhost:8180/auth \
     -s bruteForceProtected=true -s permanentLockout=false -s failureFactor=10 -s waitIncrementSeconds=60 -s maxFailureWaitSeconds=900 -s maxDeltaTimeSeconds=43200'
-echo "Running. Now set up Nginx Proxy Manager for $FLOW_EA_URL: see \"Run it on a server\" in docs/operations.md."
+echo "Running. Now set up Nginx Proxy Manager for $FLOW_EA_URL: see \"Run it on a server\" in the documentation, at /docs/operations/server/ on any Flow."
 echo
 echo "Then, to create the first user:"
 echo "  1. From your own machine: ssh -L 8180:localhost:8180 <this server>"

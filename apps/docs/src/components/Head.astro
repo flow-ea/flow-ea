@@ -1,0 +1,24 @@
+---
+// Starlight's head, then the web app's colours (TOKENS in packages/shared) mapped onto Starlight's variables, so the
+// documentation (16.6) looks like Flow in both themes and follows the app when its colours change.
+import Default from '@astrojs/starlight/components/Head.astro';
+import { TOKENS } from '@flow-ea/shared';
+
+const vars = (t: (typeof TOKENS)['light']) => Object.entries({
+  'accent-low': t.accentSoft, accent: t.accent, 'accent-high': t.accent,
+  white: t.text, 'gray-1': t.text, 'gray-2': t.text, 'gray-3': t.muted, 'gray-4': t.control,
+  'gray-5': t.line, 'gray-6': t.panel2, 'gray-7': t.bg, black: t.bg,
+  'bg-nav': t.panel, 'bg-sidebar': t.panel, 'hairline': t.line, 'hairline-light': t.line, 'hairline-shade': t.line,
+}).map(([name, value]) => `--sl-color-${name}: ${value};`).join(' ');
+const css = `:root { ${vars(TOKENS.dark)} } :root[data-theme='light'] { ${vars(TOKENS.light)} }`;
+---
+
+<Default />
+<style is:global set:html={css} />
+<script>
+  // A screenshot is smaller than the screen it shows, so clicking one opens it full size in a new tab.
+  document.addEventListener('click', (e) => {
+    const img = (e.target as Element).closest('.sl-markdown-content img');
+    if (img instanceof HTMLImageElement && !img.closest('a')) window.open(img.currentSrc || img.src, '_blank', 'noopener');
+  });
+</script>

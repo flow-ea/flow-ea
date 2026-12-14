@@ -22,6 +22,7 @@ import { MovedToSettings, SettingsSection } from './pages/SettingsSection';
 import { SessionProvider, type Org, type Workspace } from './session';
 import { ThemeSelect, useTheme } from './theme';
 import { LanguageSelect } from './components/LanguageSelect';
+import { HelpLink } from './components/HelpLink';
 import { languageFor, showLanguage, tr } from './i18n';
 import { Trans } from 'react-i18next';
 import { rolesLabel } from './labels';
@@ -155,6 +156,7 @@ export function App() {
         </nav>
         <span className="spacer" />
         {canRead && <span className="muted hint" title={tr('Search everything')}>{tr('Ctrl+K to search')}</span>}
+        <HelpLink withText />
         <LanguageSelect />
         <ThemeSelect />
         <span className="who">{me.data.user.name} · {rolesLabel(org.roles)}</span>

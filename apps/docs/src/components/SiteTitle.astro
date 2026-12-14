@@ -1,0 +1,12 @@
+---
+// Starlight's title, with a way back to the app beside it (16.6).
+import Default from '@astrojs/starlight/components/SiteTitle.astro';
+
+const open: Record<string, string> = { en: 'Open Flow', fr: 'Ouvrir Flow', pl: 'Otwórz Flow' };
+const label = open[Astro.currentLocale ?? 'en'] ?? open.en;
+---
+
+<div class="flow-title">
+  <Default />
+  <a class="open-flow" href="/">{label}</a>
+</div>

@@ -1,0 +1,25 @@
+---
+title: Flow documentation
+description: How to use Flow, and how to install and run it.
+template: splash
+hero:
+  tagline: Flow is for modelling how an organisation fits together, its applications, capabilities, technologies, or anything else you choose to describe. Your organisation decides what can be modelled, and everyone then builds one shared model and draws diagrams from it.
+  actions:
+    - text: Get started
+      link: /docs/user-guide/getting-started/
+      icon: right-arrow
+    - text: Open Flow
+      link: /
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+This documentation covers version 0.3.
+
+<CardGrid>
+  <LinkCard title="User guide" description="Objects, relationships, diagrams, exploring, importing, Live and initiatives." href="/docs/user-guide/key-ideas/" />
+  <LinkCard title="Administering Flow" description="The metamodel, settings and governance." href="/docs/user-guide/metamodel/" />
+  <LinkCard title="Running Flow" description="Install, run on a server, back up, restore and upgrade." href="/docs/operations/install/" />
+  <LinkCard title="Metamodel files" description="The format for importing and exporting a metamodel, with its JSON Schema." href="/docs/reference/metamodel-format/" />
+</CardGrid>

@@ -107,7 +107,7 @@ Each item has a severity (how bad it is when it bites), a likelihood (how soon i
 
 **Where:** `docker-compose.server.yml`: Watchtower applies `main` at 03:00, and the API migrates as it starts.
 
-**Problem:** Migrations only go forward, and pull requests merge to `main` several times a day. A bad merge becomes an outage overnight, and getting back means restoring a backup (`docs/operations.md`).
+**Problem:** Migrations only go forward, and pull requests merge to `main` several times a day. A bad merge becomes an outage overnight, and getting back means restoring a backup (`apps/docs/src/content/docs/operations/restore.md`).
 
 **Proposal:** Have Watchtower follow a release tag rather than `main`, and make passing `scripts/rehearse.sh` a condition of tagging. Take a backup before migrating.
 
