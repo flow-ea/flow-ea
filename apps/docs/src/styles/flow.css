@@ -1,0 +1,28 @@
+/* The web app's type and shapes (apps/web/src/styles.css), so the documentation reads as part of Flow (16.6). */
+:root {
+  --sl-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sl-text-h1: 1.75rem;
+  --sl-text-h2: 1.35rem;
+  --sl-text-h3: 1.1rem;
+  --sl-text-h4: 1rem;
+}
+.flow-title { display: flex; align-items: center; gap: 1rem; }
+.open-flow {
+  font-size: var(--sl-text-sm);
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  text-decoration: none;
+  color: var(--sl-color-accent-high);
+  background: var(--sl-color-accent-low);
+  white-space: nowrap;
+}
+.open-flow:hover { text-decoration: underline; }
+.sl-markdown-content table { display: table; width: 100%; }
+.card, .sl-link-card, .expressive-code .frame, .starlight-aside { border-radius: 8px; }
+/* Screenshots of the app: framed, and opened full size when clicked (Head.astro). */
+.sl-markdown-content img {
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
+  cursor: zoom-in;
+}

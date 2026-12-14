@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Flow metamodel",
-  "description": "A metamodel file, as Flow exports and imports it (1.15, 1.16). Items refer to each other by name. See docs/metamodel-format.md for the rules this schema cannot express, such as every name a file refers to being defined in it.",
+  "description": "A metamodel file, as Flow exports and imports it (1.15, 1.16). Items refer to each other by name. See Metamodel files in Flow's documentation, at /docs/reference/metamodel-format/, for the rules this schema cannot express, such as every name a file refers to being defined in it.",
   "type": "object",
   "properties": {
     "schemaVersion": {

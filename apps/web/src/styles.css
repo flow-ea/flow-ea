@@ -23,6 +23,9 @@ a { color: var(--accent); }
 .subnav a:hover { color: var(--text); }
 .subnav a.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
 .who { color: var(--muted); }
+/* Help opens the documentation at the page about this screen (16.6). */
+.help-link { display: inline-flex; align-items: center; gap: 4px; color: var(--text); text-decoration: none; }
+.help-link:hover { color: var(--accent); }
 .spacer { flex: 1; }
 .page { max-width: 1100px; margin: 16px auto; padding: 0 16px; }
 /* The catalogue's tree takes a column of its own, so its table gets the width a page without one has. */

@@ -1,7 +1,7 @@
 # The stack for a server: published images, Keycloak in production mode at /auth, and Watchtower
 # applying new images nightly. HTTPS comes from Nginx Proxy Manager on another machine, which
 # forwards everything to the web container's port. That container passes /auth to Keycloak.
-# Set up by scripts/setup-server.sh, and see "Run it on a server" in docs/operations.md.
+# Set up by scripts/setup-server.sh, and see "Run it on a server" in the documentation, at /docs/operations/server/ on any Flow.
 name: flow-ea
 
 x-always: &always
@@ -126,7 +126,7 @@ services:
       # Optional so that an existing server keeps starting. Without it, API tokens cannot be saved.
       CONNECTOR_SECRET_KEY: ${CONNECTOR_SECRET_KEY:-}
       # Optional so that an existing server keeps starting. Without it, Administrators can add only people
-      # who have already signed in. See docs/operations.md for adding the client to an existing Keycloak.
+      # who have already signed in. See /docs/operations/users-and-administrators/ for adding the client to an existing Keycloak.
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
       KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
       # The company's identity provider, once it is connected in Keycloak: its alias there, and the company's name (15.15).
@@ -145,7 +145,7 @@ services:
         condition: service_healthy
 
   # Runs reviews against sources (14.23). Off unless COMPOSE_PROFILES includes reviews, since it needs
-  # AGENT_CLIENT_SECRET and the flow-ea-agent client in Keycloak: see docs/operations.md.
+  # AGENT_CLIENT_SECRET and the flow-ea-agent client in Keycloak: see /docs/operations/reviews-against-sources/.
   agent-worker:
     <<: *always
     image: ghcr.io/flow-ea/flow-ea-api:${FLOW_EA_VERSION:-main}

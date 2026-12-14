@@ -1,22 +1,12 @@
 import { useEffect, useState } from 'react';
+import { TOKENS } from '@flow-ea/shared';
 import { tr } from './i18n';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
 export type Theme = 'light' | 'dark';
 
-/** Every colour the interface uses, for both themes. tokens.test.ts checks their contrast against N9. */
-export const TOKENS = {
-  light: {
-    bg: '#f5f6f8', panel: '#ffffff', panel2: '#fafbfc', text: '#1f2937', muted: '#5b6472', line: '#d9dee5', control: '#808998',
-    accent: '#2456c9', accentHover: '#1c46a6', accentText: '#ffffff', accentSoft: '#e6ecfa', error: '#b42318',
-    noticeBg: '#eef3ff', noticeLine: '#c8d6f7', canvas: '#f7f8fa', grid: '#c4cad3', edge: '#56606e', button: '#f3f4f6', buttonHover: '#e6e8ec',
-  },
-  dark: {
-    bg: '#12151a', panel: '#1b2027', panel2: '#222831', text: '#e7eaee', muted: '#a3acb9', line: '#343b46', control: '#778191',
-    accent: '#7ea6ff', accentHover: '#9bbbff', accentText: '#0e1420', accentSoft: '#233153', error: '#ff8a80',
-    noticeBg: '#1e2a44', noticeLine: '#33466e', canvas: '#0f1216', grid: '#3a414c', edge: '#aab3c0', button: '#2a313b', buttonHover: '#343c48',
-  },
-} as const;
+/** Every colour the interface uses, for both themes, shared with the documentation site (16.6). */
+export { TOKENS };
 
 const luminance = (hex: string): number => {
   const [r, g, b] = [1, 3, 5].map((i) => {

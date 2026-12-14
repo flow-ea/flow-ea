@@ -6,10 +6,11 @@ import { metamodelDocument, metamodelDocumentAttribute, metamodelDocumentName, m
 import { model, MODEL_NAMES } from '../fixtures/models.js';
 
 /**
- * docs/metamodel.schema.json is generated from metamodelDocument, which is what the API checks a file
+ * apps/docs/public/metamodel.schema.json (served at /docs/metamodel.schema.json) is generated from metamodelDocument,
+ * which is what the API checks a file
  * against (1.15, 1.16). `npm run schema -w @flow-ea/shared` writes it again after the format changes.
  */
-const file = fileURLToPath(new URL('../../../docs/metamodel.schema.json', import.meta.url));
+const file = fileURLToPath(new URL('../../../apps/docs/public/metamodel.schema.json', import.meta.url));
 
 function generate() {
   const body = zodToJsonSchema(metamodelDocument, {
@@ -23,7 +24,7 @@ function generate() {
     $schema: 'http://json-schema.org/draft-07/schema#',
     title: 'Flow metamodel',
     description: 'A metamodel file, as Flow exports and imports it (1.15, 1.16). Items refer to each other by name. '
-      + 'See docs/metamodel-format.md for the rules this schema cannot express, such as every name a file refers to being defined in it.',
+      + 'See Metamodel files in Flow\'s documentation, at /docs/reference/metamodel-format/, for the rules this schema cannot express, such as every name a file refers to being defined in it.',
     ...rest,
   };
 }

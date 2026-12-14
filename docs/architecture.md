@@ -48,11 +48,11 @@ Flow keeps credentials for other systems: the LeanIX token (15.6), the AI key (1
 - A value that does not decrypt, because the key changed or the value was altered, gives a 409 asking for it to be entered again.
 - A new credential column is named `…_encrypted` and written only through `encryptToken`.
 
-How to set and keep the key is in `docs/operations.md`.
+How to set and keep the key is in `apps/docs/src/content/docs/operations/install.md`.
 
 ## Reviews against sources
 
-Built as `docs/phased-plan.md` describes under "Later: Reviews against sources", with stories 14.5 to 14.25 in `docs/requirements.md`, and run as `docs/operations.md` describes.
+Built as `docs/phased-plan.md` describes under "Later: Reviews against sources", with stories 14.5 to 14.25 in `docs/requirements.md`, and run as `apps/docs/src/content/docs/operations/reviews-against-sources.md` describes.
 
 An agent compares objects in the model with what other systems say about them, and proposes findings that people accept or reject. An Administrator registers sources (remote MCP servers) and defines reviews (which types, which sources, what to check). Sources and reviews are configuration, so adding Confluence or ServiceNow beside Git needs no code.
 

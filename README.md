@@ -1,6 +1,6 @@
 # Flow
 
-An enterprise architecture modelling tool with no built-in notation. See `docs/requirements.md`, `docs/architecture.md` and `docs/phased-plan.md`. To install, back up, restore or upgrade it, see `docs/operations.md`. To use it, see `docs/user-manual.md`. Ready-made metamodels to import are in [flow-ea/flow-models](https://github.com/flow-ea/flow-models).
+An enterprise architecture modelling tool with no built-in notation. See `docs/requirements.md`, `docs/architecture.md` and `docs/phased-plan.md`. The documentation for using and running Flow is a site served at `/docs` by every installation, such as http://localhost:8080/docs/, written in `apps/docs`: to install, back up, restore or upgrade Flow, see its Running Flow pages (`apps/docs/src/content/docs/operations/`), and to use it, its user guide. Ready-made metamodels to import are in [flow-ea/flow-models](https://github.com/flow-ea/flow-models).
 
 ## Run it
 
@@ -94,7 +94,7 @@ scripts/test-stack.sh down      # removes the test stack and its data
 
 None of these touch the data in the main stack, or add to its organisation switcher.
 
-To start again from an empty database, see `docs/operations.md`. Take a backup first, because `docker compose down -v` deletes all data in the stack.
+To start again from an empty database, see `apps/docs/src/content/docs/operations/starting-again.md`. Take a backup first, because `docker compose down -v` deletes all data in the stack.
 
 ## Layout
 
@@ -103,13 +103,14 @@ To start again from an empty database, see `docs/operations.md`. Take a backup f
 | `packages/shared` | Metamodel schemas, attribute validation and roles, used by both the API and the web app |
 | `apps/api` | Fastify API, SQL migrations, and the publisher that sends outbox events to RedPanda |
 | `apps/web` | React web app |
+| `apps/docs` | The documentation site (Astro Starlight), served by the web container at `/docs`. `npm run dev` serves it at http://localhost:5173/docs/ |
 | `infra` | Postgres roles and the Keycloak realm |
-| `docker-compose.server.yml`, `scripts/setup-server.sh` | Running on a server. See `docs/operations.md` |
-| `docker-compose.lightsail.yml` | The same on one AWS Lightsail instance, with Nginx Proxy Manager included. See `docs/operations.md` |
-| `.github/workflows/images.yml` | Tests, then builds and publishes the images to GHCR. See `docs/operations.md` |
+| `docker-compose.server.yml`, `scripts/setup-server.sh` | Running on a server. See `apps/docs/src/content/docs/operations/server.md` |
+| `docker-compose.lightsail.yml` | The same on one AWS Lightsail instance, with Nginx Proxy Manager included. See `apps/docs/src/content/docs/operations/lightsail.md` |
+| `.github/workflows/images.yml` | Tests, then builds and publishes the images to GHCR. See `apps/docs/src/content/docs/operations/install.md` |
 | `scripts/smoke.mjs` | Checks against a running stack |
 | `scripts/test-stack.sh` | A separate stack for browser tests |
-| `scripts/backup.sh`, `scripts/restore.sh` | See `docs/operations.md` |
+| `scripts/backup.sh`, `scripts/restore.sh` | See `apps/docs/src/content/docs/operations/backup.md` and `restore.md` |
 | `scripts/rehearse.sh` | Rehearses an upgrade, backup and restore |
 | `scripts/scale.ts` | Measures the N3 scale target |
 

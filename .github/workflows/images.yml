@@ -31,6 +31,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      # Builds the documentation (16.6), which fails on a broken link between its pages.
+      - run: npm run build -w @flow-ea/docs
       - run: npm test -w @flow-ea/shared
       - run: npm test -w @flow-ea/web
 

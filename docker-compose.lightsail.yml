@@ -1,7 +1,7 @@
 # The server stack for one AWS Lightsail instance, with Nginx Proxy Manager on the same machine.
 # It is docker-compose.server.yml with the proxy added, the web container no longer published and
 # Keycloak's memory capped, so a change to one may need making in the other.
-# Set up as described in "On AWS Lightsail, with Nginx Proxy Manager" in docs/operations.md.
+# Set up as described in "On AWS Lightsail, with Nginx Proxy Manager" in the documentation, at /docs/operations/lightsail/ on any Flow.
 name: flow-ea
 
 x-always: &always
@@ -126,7 +126,7 @@ services:
       # Optional so that an existing server keeps starting. Without it, API tokens cannot be saved.
       CONNECTOR_SECRET_KEY: ${CONNECTOR_SECRET_KEY:-}
       # Optional so that an existing server keeps starting. Without it, Administrators can add only people
-      # who have already signed in. See docs/operations.md for adding the client to an existing Keycloak.
+      # who have already signed in. See /docs/operations/users-and-administrators/ for adding the client to an existing Keycloak.
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
       KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
       # The company's identity provider, once it is connected in Keycloak: its alias there, and the company's name (15.15).
