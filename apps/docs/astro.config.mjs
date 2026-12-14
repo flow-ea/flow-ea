@@ -9,6 +9,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Flow',
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/flow-ea/flow-ea' }],
       // English pages are the source. A page not yet translated is shown in English, with a notice.
       defaultLocale: 'root',
       locales: {
