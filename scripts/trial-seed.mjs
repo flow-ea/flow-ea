@@ -9,7 +9,9 @@ const WAIT_MS = 180_000;
 
 const root = new URL('..', import.meta.url);
 const data = JSON.parse(readFileSync(new URL('trial/acme.json', root), 'utf8'));
-const model = readFileSync(new URL(`packages/shared/fixtures/${data.metamodel}.json`, root), 'utf8');
+const model = JSON.parse(readFileSync(new URL(`packages/shared/fixtures/${data.metamodel}.json`, root), 'utf8'));
+// What Acme adds to the ready-made metamodel, in the same file format.
+for (const [list, items] of Object.entries(data.metamodelAdditions ?? {})) model[list] = [...(model[list] ?? []), ...items];
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -74,7 +76,7 @@ for (const m of data.members) {
   await call(admin, 'POST', `${O}/members`, { email: `${m.username}@example.com`, roles: m.roles });
 }
 
-await call(admin, 'POST', `${O}/metamodel/import`, { format: 'json', content: model });
+await call(admin, 'POST', `${O}/metamodel/import`, { format: 'json', content: JSON.stringify(model) });
 const mm = await call(admin, 'GET', `${O}/metamodel`);
 const byName = (list, name, what) => {
   const found = list.find((x) => x.name === name);
@@ -112,10 +114,24 @@ for (const r of data.relationships) {
   });
 }
 
+/** A matrix's axes by type name, with its rows as a tree from the parent's end of a relationship. */
+const matrixOf = ({ rows, columns, rowHierarchy, expanded = [] }) => {
+  const rowTypeId = byName(mm.objectTypes, rows, 'object type').id;
+  const tree = rowHierarchy && mm.relationshipTypes.find((t) => t.name === rowHierarchy && t.sourceTypeId === rowTypeId);
+  if (rowHierarchy && !tree) throw new Error(`${data.metamodel} has no relationship ${rowHierarchy} from ${rows}`);
+  return {
+    rowTypeId, columnTypeId: byName(mm.objectTypes, columns, 'object type').id,
+    rowTree: tree ? { relationshipTypeId: tree.id, parentIsSource: true, toggled: expanded.map(objectId) } : null,
+  };
+};
+
 for (const d of data.diagrams) {
   const diagram = await call(admin, 'POST', `${W}/diagrams`, {
     name: d.name, description: d.description ?? '', diagramTypeId: byName(mm.diagramTypes, d.type, 'diagram type').id,
+    ...(d.matrix ? { matrix: matrixOf(d.matrix) } : {}),
   });
+  // A matrix is drawn from the model, so only a canvas has cards to place.
+  if (!d.rows) continue;
   // Rows of cards, each centred under the widest. Placing a card draws its relationships to those already placed.
   const widest = Math.max(...d.rows.map((row) => row.length));
   const ops = d.rows.flatMap((row, y) => row.map((name, x) => ({

@@ -1,10 +1,11 @@
-import { usesLeanix, type DiagramSettings, type Metamodel } from '@flow-ea/shared';
+import { matrixOptionFits, relationshipTypeOf, usesLeanix, type DiagramSettings, type MatrixExpansion, type MatrixSettings, type MatrixTree, type Metamodel } from '@flow-ea/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ChevronDown, ChevronRight, Settings2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Modal } from '../components/Modal';
+import { MatrixFields, matrixChoiceReady, matrixRelationships, type MatrixChoice } from '../components/MatrixFields';
 import { ErrorMessage, useAction } from '../components/ui';
 import { AttributeValue, PAGE_SIZE } from '../pages/ObjectsPage';
 import { useSession, type ModelObject } from '../session';
@@ -13,7 +14,7 @@ import './canvas.css';
 import { exportElementImage } from './exportImage';
 import { ExportMenu } from './ExportMenu';
 import type { DiagramInfo } from './useDiagram';
-import { pageStatus, tr } from '../i18n';
+import { formatNumber, pageStatus, tr } from '../i18n';
 import { Trans } from 'react-i18next';
 
 /** A link to an object's page, which a share-link viewer cannot open, so they see its name only (11.1). */
@@ -40,56 +41,206 @@ function ViewFrame({ info, typeName, children, onImage }: { info: DiagramInfo; t
   );
 }
 
+interface MatrixObject {
+  id: string; name: string; objectTypeId: string;
+  /** Its place in its axis's hierarchy (3.42), absent when the axis is flat. A locked parent is held open by the filter. */
+  depth?: number; children?: number; expanded?: boolean; locked?: boolean;
+}
+const isCollapsed = (o: MatrixObject) => !!o.children && !o.expanded;
 interface MatrixData {
-  rows: { items: { id: string; name: string }[]; total: number };
-  columns: { items: { id: string; name: string }[]; total: number };
+  rows: { items: MatrixObject[]; total: number; levels?: number };
+  columns: { items: MatrixObject[]; total: number; levels?: number };
   /** A derived option comes through a connector type (2.18): it can be read here, and is made by drawing. */
   options: { relationshipTypeId: string; label: string; from: 'row' | 'column'; derived?: boolean }[];
-  cells: { relationshipId: string; relationshipTypeId: string; rowId: string; columnId: string; viaObjectId?: string; viaName?: string }[];
+  cells: { relationshipId: string; relationshipTypeId: string; rowId: string; columnId: string; from: 'row' | 'column'; viaObjectId?: string; viaName?: string }[];
+  /** What objects beneath a collapsed parent hold, counted by relationship (3.42). */
+  gathered: { relationshipTypeId: string; from: 'row' | 'column'; rowId: string; columnId: string; count: number }[];
+}
+interface GatheredCell {
+  total: number;
+  items: { relationshipId: string; relationshipTypeId: string; from: 'row' | 'column'; row: { id: string; name: string }; column: { id: string; name: string }; viaObjectId?: string; viaName?: string }[];
 }
 const LIMIT = 40;
 
+const expansionOf = (tree: MatrixTree | null): MatrixExpansion => ({ depth: tree?.depth ?? 0, toggled: tree?.toggled ?? [] });
+const sameExpansion = (a: MatrixExpansion, b: MatrixExpansion) => a.depth === b.depth && a.toggled.length === b.toggled.length && a.toggled.every((id) => b.toggled.includes(id));
+
+/** Opens or closes one parent of an axis's hierarchy. */
+function Expander({ o, onToggle }: { o: MatrixObject; onToggle: (id: string) => void }) {
+  if (!o.children) return null;
+  const name = o.locked ? tr('{{name}} is open to show what the filter found', { name: o.name }) : o.expanded ? tr('Collapse {{name}}', { name: o.name }) : tr('Expand {{name}}', { name: o.name });
+  return (
+    <button className="matrix-expander" aria-expanded={!!o.expanded} aria-label={name} title={name} disabled={!!o.locked} onClick={() => onToggle(o.id)}>
+      {o.expanded ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+    </button>
+  );
+}
+
+/** Opens an axis's whole hierarchy down to a level. */
+function LevelSelect({ label, levels, value, onChange }: { label: string; levels: number; value: MatrixExpansion; onChange: (next: MatrixExpansion) => void }) {
+  const all = levels - 1;
+  const custom = value.toggled.length > 0;
+  return (
+    <label className="matrix-levels">
+      {label}{' '}
+      <select value={custom ? 'custom' : String(Math.min(value.depth, all) === all && all > 0 ? ALL_LEVELS : value.depth)} onChange={(e) => onChange({ depth: Number(e.target.value), toggled: [] })}>
+        {custom && <option value="custom" disabled>{tr('Custom')}</option>}
+        <option value="0">{tr('Top level only')}</option>
+        {Array.from({ length: Math.max(0, all - 1) }, (_, i) => <option key={i} value={i + 1}>{tr('To level {{level, number}}', { level: i + 2 })}</option>)}
+        {all > 0 && <option value={ALL_LEVELS}>{tr('All levels')}</option>}
+      </select>
+    </label>
+  );
+}
+/** As deep as a saved expansion can say, so that levels added later open too. */
+const ALL_LEVELS = 100;
+
+/** The relationships that objects beneath a collapsed parent hold in a cell, and which objects those are (3.42). */
+function GatheredList({ info, row, column, label, canEdit }: {
+  info: DiagramInfo; row: MatrixObject; column: MatrixObject; label: (c: { relationshipTypeId: string; from: 'row' | 'column' }) => string; canEdit: boolean;
+}) {
+  const { W } = useSession();
+  const a = useAction();
+  const asked = { rowId: row.id, columnId: column.id, rowCollapsed: isCollapsed(row), columnCollapsed: isCollapsed(column) };
+  const cell = useQuery({ queryKey: ['matrix', W, info.id, 'cell', asked], queryFn: () => api.post<GatheredCell>(`${W}/diagrams/${info.id}/matrix/cell`, asked), gcTime: 0 });
+  const items = cell.data?.items ?? [];
+  return (
+    <section className="matrix-gathered" aria-label={tr('Held beneath')}>
+      <h3>{tr('Held beneath')}</h3>
+      <ErrorMessage error={cell.error ?? a.error} />
+      <ul>
+        {items.map((x) => (
+          <li className="row" key={`${x.relationshipId} ${x.from}`}>
+            <span>
+              <ObjectLink id={x.row.id}>{x.row.name}</ObjectLink> {label(x)} <ObjectLink id={x.column.id}>{x.column.name}</ObjectLink>
+              {x.viaObjectId && <> <span className="badge">{tr('Derived')}</span> <ObjectLink id={x.viaObjectId}>{x.viaName}</ObjectLink></>}
+            </span>
+            {canEdit && !x.viaObjectId && <button className="danger" disabled={a.busy} onClick={() => void a.run(() => api.del(`${W}/relationships/${x.relationshipId}`))}>{tr('Delete from the model')}</button>}
+          </li>
+        ))}
+      </ul>
+      {cell.data && cell.data.total > items.length && <p className="muted">{tr('Showing the first {{shown, number}} of {{total, number}}. Expand a parent to see fewer at a time.', { shown: items.length, total: cell.data.total })}</p>}
+    </section>
+  );
+}
+
+/** Changes the axes of a matrix and the relationships it shows (3.14). */
+function MatrixSettingsDialog({ info, metamodel, view, onSave, onClose }: {
+  info: DiagramInfo; metamodel: Metamodel; view: MatrixSettings; onSave: (next: MatrixSettings) => Promise<void>; onClose: () => void;
+}) {
+  const a = useAction();
+  const [value, setValue] = useState<MatrixChoice>(() => {
+    // Types chosen earlier that no longer join the axes are dropped here, as the grid passes them over.
+    const joining = matrixRelationships(metamodel, view).map((r) => r.id);
+    const chosen = view.relationshipTypeIds.filter((id) => joining.includes(id));
+    return { rowTypeId: view.rowTypeId, columnTypeId: view.columnTypeId, relationshipTypeIds: chosen.length ? chosen : null, rowTree: view.rowTree, columnTree: view.columnTree };
+  });
+  return (
+    <Modal title={tr('Axes and relationships')} onClose={onClose}>
+      <form noValidate onSubmit={(e) => {
+        e.preventDefault();
+        // A name filter was typed for the type its axis had, so it goes when that changes.
+        void a.run(() => onSave({
+          rowTypeId: value.rowTypeId, columnTypeId: value.columnTypeId, relationshipTypeIds: value.relationshipTypeIds ?? [],
+          rowQ: value.rowTypeId === view.rowTypeId ? view.rowQ : '', columnQ: value.columnTypeId === view.columnTypeId ? view.columnQ : '',
+          rowTree: value.rowTree, columnTree: value.columnTree,
+        })).then((done) => { if (done) onClose(); });
+      }}>
+        <MatrixFields metamodel={metamodel} diagramTypeId={info.diagramTypeId} value={value} onChange={setValue} />
+        <ErrorMessage error={a.error} />
+        <div className="row">
+          <button className="primary" disabled={a.busy || !matrixChoiceReady(value)}>{tr('Save')}</button>
+          <button type="button" onClick={onClose}>{tr('Cancel')}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 /** One type on each axis, relationships in the cells, created or removed from the cell (3.14). */
 export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: Metamodel }) {
-  const { W, org , canWrite: canWriteHere } = useSession();
+  // Its axes and filters are the diagram's own, so a read-only model still lets them change (15.19).
+  const { W, canWrite: canEdit, canDraw } = useSession();
   const { theme } = useTheme();
-  const canEdit = canWriteHere;
-  const [rowQ, setRowQ] = useState('');
-  const [columnQ, setColumnQ] = useState('');
+  const view = info.settings.matrix!;
+  const [rowQ, setRowQ] = useState(view.rowQ);
+  const [columnQ, setColumnQ] = useState(view.columnQ);
+  const [rowExpansion, setRowExpansion] = useState(() => expansionOf(view.rowTree));
+  const [columnExpansion, setColumnExpansion] = useState(() => expansionOf(view.columnTree));
+  const [choosing, setChoosing] = useState(false);
   const [rowOffset, setRowOffset] = useState(0);
   const [columnOffset, setColumnOffset] = useState(0);
-  const [cell, setCell] = useState<{ row: { id: string; name: string }; column: { id: string; name: string } } | null>(null);
+  const [cell, setCell] = useState<{ row: MatrixObject; column: MatrixObject } | null>(null);
   const a = useAction();
   const qc = useQueryClient();
   const table = useRef<HTMLDivElement>(null);
-  const params = new URLSearchParams({ limit: String(LIMIT), rowOffset: String(rowOffset), columnOffset: String(columnOffset), ...(rowQ ? { rowQ } : {}), ...(columnQ ? { columnQ } : {}) });
-  const m = useQuery({ queryKey: ['matrix', W, info.id, params.toString()], queryFn: () => api.get<MatrixData>(`${W}/diagrams/${info.id}/matrix?${params}`), placeholderData: (p) => p });
-  const view = info.settings.matrix!;
+  const asked = { limit: LIMIT, rowOffset, columnOffset, rowExpansion, columnExpansion, ...(rowQ ? { rowQ } : {}), ...(columnQ ? { columnQ } : {}) };
+  const m = useQuery({ queryKey: ['matrix', W, info.id, asked], queryFn: () => api.post<MatrixData>(`${W}/diagrams/${info.id}/matrix`, asked), placeholderData: (p) => p });
   const typeName = (id: string) => metamodel.objectTypes.find((t) => t.id === id)?.pluralName ?? '';
   const data = m.data;
   const at = (rowId: string, columnId: string) => data?.cells.filter((c) => c.rowId === rowId && c.columnId === columnId) ?? [];
-  const label = (id: string) => data?.options.find((o) => o.relationshipTypeId === id)?.label ?? metamodel.relationshipTypes.find((r) => r.id === id)?.name ?? '';
+  const label = (c: { relationshipTypeId: string; from: 'row' | 'column' }) => data?.options.find((o) => o.relationshipTypeId === c.relationshipTypeId && o.from === c.from)?.label ?? '';
+  const save = async (next: MatrixSettings) => { await api.post(`${W}/diagrams/${info.id}/ops`, { ops: [{ op: 'update_settings', settings: { matrix: next } }] }, { route: 'canvas' }); };
+  /** Shows the filters and open parents of some settings, from the first page. */
+  const show = (next: Pick<MatrixSettings, 'rowQ' | 'columnQ' | 'rowTree' | 'columnTree'>) => {
+    setRowQ(next.rowQ); setColumnQ(next.columnQ);
+    setRowExpansion(expansionOf(next.rowTree)); setColumnExpansion(expansionOf(next.columnTree));
+    setRowOffset(0); setColumnOffset(0);
+  };
+  const onScreen: MatrixSettings = {
+    ...view, rowQ, columnQ,
+    rowTree: view.rowTree && { ...view.rowTree, ...rowExpansion, toggled: [...rowExpansion.toggled] }, columnTree: view.columnTree && { ...view.columnTree, ...columnExpansion, toggled: [...columnExpansion.toggled] },
+  };
+  const viewChanged = rowQ !== view.rowQ || columnQ !== view.columnQ || !sameExpansion(rowExpansion, expansionOf(view.rowTree)) || !sameExpansion(columnExpansion, expansionOf(view.columnTree));
+  const toggle = (e: MatrixExpansion, id: string): MatrixExpansion => ({ ...e, toggled: e.toggled.includes(id) ? e.toggled.filter((x) => x !== id) : [...e.toggled, id] });
+  // Closing a parent can leave fewer rows than the page starts at.
+  const rowTotal = data?.rows.total ?? 0;
+  const columnTotal = data?.columns.total ?? 0;
+  useEffect(() => { if (rowTotal && rowOffset >= rowTotal) setRowOffset(Math.floor((rowTotal - 1) / LIMIT) * LIMIT); }, [rowTotal, rowOffset]);
+  useEffect(() => { if (columnTotal && columnOffset >= columnTotal) setColumnOffset(Math.floor((columnTotal - 1) / LIMIT) * LIMIT); }, [columnTotal, columnOffset]);
+  const beneath = (rowId: string, columnId: string) => data?.gathered.filter((g) => g.rowId === rowId && g.columnId === columnId) ?? [];
   const refresh = () => qc.invalidateQueries({ queryKey: ['matrix', W, info.id] });
   const create = (rowId: string, columnId: string, o: MatrixData['options'][number]) => a.run(async () => {
     await api.post(`${W}/relationships`, { relationshipTypeId: o.relationshipTypeId, sourceId: o.from === 'row' ? rowId : columnId, targetId: o.from === 'row' ? columnId : rowId, attributes: {} }, { route: 'canvas' });
     await refresh();
   });
-  const creatable = (data?.options ?? []).filter((o) => !o.derived);
-  const clickCell = (row: { id: string; name: string }, column: { id: string; name: string }) => {
+  const options = data?.options;
+  // What can be made depends on the two objects' own types, since a relationship defined on a subtype fits only some cells.
+  const creatableAt = useMemo(() => {
+    const known = new Map<string, MatrixData['options']>();
+    return (row: MatrixObject, column: MatrixObject) => {
+      if (row.id === column.id) return [];
+      const key = `${row.objectTypeId} ${column.objectTypeId}`;
+      if (!known.has(key)) {
+        known.set(key, (options ?? []).filter((o) => {
+          const type = relationshipTypeOf(metamodel, o.relationshipTypeId);
+          return !o.derived && type && matrixOptionFits(metamodel.objectTypes, view, { type, from: o.from }, row.objectTypeId, column.objectTypeId);
+        }));
+      }
+      return known.get(key)!;
+    };
+  }, [options, metamodel, view]);
+  const clickCell = (row: MatrixObject, column: MatrixObject) => {
     const existing = at(row.id, column.id);
-    if (existing.length === 0 && creatable.length === 1) void create(row.id, column.id, creatable[0]!);
+    const creatable = creatableAt(row, column);
+    if (existing.length === 0 && beneath(row.id, column.id).length === 0 && creatable.length === 1) void create(row.id, column.id, creatable[0]!);
     else setCell({ row, column });
   };
   const open = cell && data ? { ...cell, existing: at(cell.row.id, cell.column.id) } : null;
-  const free = open ? creatable.filter((o) => !open.existing.some((e) => e.relationshipTypeId === o.relationshipTypeId)) : [];
+  const free = open ? creatableAt(open.row, open.column).filter((o) => !open.existing.some((e) => e.relationshipTypeId === o.relationshipTypeId && e.from === o.from)) : [];
   return (
     <ViewFrame
       info={info} typeName={tr('Matrix of {{rows}} and {{columns}}', { rows: typeName(view.rowTypeId), columns: typeName(view.columnTypeId) })}
       onImage={(format, t) => exportElementImage(table.current!, format, t, theme, info.name)}
     >
       <div className="row filters">
-        <label><span className="sr-only">{tr('Filter rows')}</span><input type="search" placeholder={tr('Filter {{name}}', { name: typeName(view.rowTypeId) })} value={rowQ} onChange={(e) => { setRowQ(e.target.value); setRowOffset(0); }} /></label>
-        <label><span className="sr-only">{tr('Filter columns')}</span><input type="search" placeholder={tr('Filter {{name}}', { name: typeName(view.columnTypeId) })} value={columnQ} onChange={(e) => { setColumnQ(e.target.value); setColumnOffset(0); }} /></label>
+        <label><span className="sr-only">{tr('Filter rows')}</span><input type="search" maxLength={200} placeholder={tr('Filter {{name}}', { name: typeName(view.rowTypeId) })} value={rowQ} onChange={(e) => { setRowQ(e.target.value); setRowOffset(0); }} /></label>
+        <label><span className="sr-only">{tr('Filter columns')}</span><input type="search" maxLength={200} placeholder={tr('Filter {{name}}', { name: typeName(view.columnTypeId) })} value={columnQ} onChange={(e) => { setColumnQ(e.target.value); setColumnOffset(0); }} /></label>
+        {data?.rows.levels !== undefined && <LevelSelect label={tr('Open rows')} levels={data.rows.levels} value={rowExpansion} onChange={setRowExpansion} />}
+        {data?.columns.levels !== undefined && <LevelSelect label={tr('Open columns')} levels={data.columns.levels} value={columnExpansion} onChange={setColumnExpansion} />}
+        {viewChanged && canDraw && <button disabled={a.busy} onClick={() => void a.run(() => save(onScreen))}>{tr('Save view')}</button>}
+        {viewChanged && <button onClick={() => show(view)}>{tr('Reset view')}</button>}
+        {canDraw && <button onClick={() => setChoosing(true)}><Settings2 size={14} aria-hidden /> {tr('Axes and relationships')}</button>}
         {data && (
           <span className="muted" role="status">
             {tr('{{rows, number}} rows and {{columns, number}} columns.', { rows: data.rows.total, columns: data.columns.total })} {canEdit && (data.options.length ? tr('Select a cell to connect or disconnect the two.') : tr('This diagram type allows no relationship between them.'))}
@@ -103,22 +254,32 @@ export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: 
             <thead>
               <tr>
                 <th scope="col"><span className="sr-only">{tr('Row')}</span></th>
-                {data?.columns.items.map((c) => <th key={c.id} scope="col"><ObjectLink id={c.id}>{c.name}</ObjectLink></th>)}
+                {data?.columns.items.map((c) => (
+                  <th key={c.id} scope="col">
+                    <div className="matrix-head" style={{ paddingBottom: (c.depth ?? 0) * 10 }}><ObjectLink id={c.id}>{c.name}</ObjectLink><Expander o={c} onToggle={(id) => setColumnExpansion(toggle(columnExpansion, id))} /></div>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {data?.rows.items.map((r) => (
                 <tr key={r.id}>
-                  <th scope="row"><ObjectLink id={r.id}>{r.name}</ObjectLink></th>
+                  <th scope="row" style={r.depth === undefined ? undefined : { paddingLeft: 8 + r.depth * 16 + (r.children ? 0 : 20) }}>
+                    <Expander o={r} onToggle={(id) => setRowExpansion(toggle(rowExpansion, id))} /><ObjectLink id={r.id}>{r.name}</ObjectLink>
+                  </th>
                   {data.columns.items.map((c) => {
                     const here = at(r.id, c.id);
-                    const text = here.map((x) => label(x.relationshipTypeId)).join(', ');
+                    const gathered = beneath(r.id, c.id);
+                    const count = gathered.reduce((n, g) => n + g.count, 0);
+                    const text = [...here.map(label), ...gathered.map((g) => tr('{{relationship}} ({{number, number}} beneath)', { relationship: label(g), number: g.count }))].join(', ');
+                    // A dot is the two objects' own relationship, and a number counts those held beneath a collapsed parent with it.
+                    const mark = count ? formatNumber(count + here.length) : here.length ? '●' : '';
                     const name = tr('{{row}} and {{column}}: {{relationships}}', { row: r.name, column: c.name, relationships: text || tr('not related') });
                     return (
-                      <td key={c.id} className={here.length ? 'filled' : ''}>
-                        {(canEdit && creatable.length > 0) || here.some((x) => x.viaObjectId)
-                          ? <button aria-label={name} title={name} onClick={() => clickCell(r, c)}>{here.length ? '●' : ''}</button>
-                          : <span aria-label={name} title={name}>{here.length ? '●' : ''}</span>}
+                      <td key={c.id} className={`${here.length ? 'filled' : ''} ${count ? 'gathered' : ''}`.trim()}>
+                        {(canEdit && (here.length > 0 || creatableAt(r, c).length > 0)) || count > 0 || here.some((x) => x.viaObjectId)
+                          ? <button aria-label={name} title={name} onClick={() => clickCell(r, c)}>{mark}</button>
+                          : <span aria-label={name} title={name}>{mark}</span>}
                       </td>
                     );
                   })}
@@ -136,18 +297,35 @@ export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: 
           <button disabled={columnOffset + LIMIT >= data.columns.total} onClick={() => setColumnOffset(columnOffset + LIMIT)}>{tr('Next columns')}</button>
         </div>
       )}
+      {choosing && (
+        <MatrixSettingsDialog
+          info={info} metamodel={metamodel} view={view} onClose={() => setChoosing(false)}
+          onSave={async (next) => {
+            await save(next);
+            // Filters typed but not saved stay, unless their axis now lists another type.
+            // The same goes for open parents and their hierarchy.
+            const kept = (after: MatrixTree | null, before: MatrixTree | null, shown: MatrixTree | null) =>
+              (after && before && after.relationshipTypeId === before.relationshipTypeId && after.parentIsSource === before.parentIsSource ? shown : after);
+            show({
+              rowQ: next.rowTypeId === view.rowTypeId ? rowQ : '', columnQ: next.columnTypeId === view.columnTypeId ? columnQ : '',
+              rowTree: kept(next.rowTree, view.rowTree, onScreen.rowTree), columnTree: kept(next.columnTree, view.columnTree, onScreen.columnTree),
+            });
+          }}
+        />
+      )}
       {open && (
         <Modal title={`${open.row.name} and ${open.column.name}`} onClose={() => setCell(null)}>
           {open.existing.map((e) => e.viaObjectId ? (
             <div className="row" key={e.relationshipId}>
-              <span><span className="badge">{tr('Derived')}</span> <Trans i18nKey="{{relationship}} through <a>{{name}}</a>" values={{ relationship: label(e.relationshipTypeId), name: e.viaName }} components={{ a: <ObjectLink id={e.viaObjectId}>{e.viaName}</ObjectLink> }} /></span>
+              <span><span className="badge">{tr('Derived')}</span> <Trans i18nKey="{{relationship}} through <a>{{name}}</a>" values={{ relationship: label(e), name: e.viaName }} components={{ a: <ObjectLink id={e.viaObjectId}>{e.viaName}</ObjectLink> }} /></span>
             </div>
           ) : (
             <div className="row" key={e.relationshipId}>
-              <span>{label(e.relationshipTypeId)}</span>
+              <span>{label(e)}</span>
               {canEdit && <button className="danger" onClick={() => void a.run(async () => { await api.del(`${W}/relationships/${e.relationshipId}`); await refresh(); setCell(null); })}>{tr('Delete from the model')}</button>}
             </div>
           ))}
+          {beneath(open.row.id, open.column.id).length > 0 && <GatheredList info={info} row={open.row} column={open.column} label={label} canEdit={canEdit} />}
           {free.map((o) => (
             <div className="row" key={o.relationshipTypeId + o.from}>
               <button className="primary" onClick={() => { void create(open.row.id, open.column.id, o); setCell(null); }}>{tr('Add: {{row}} {{relationship}} {{column}}', { row: open.row.name, relationship: o.label, column: open.column.name })}</button>

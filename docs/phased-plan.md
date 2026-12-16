@@ -17,6 +17,7 @@ This plan sequences `docs/requirements.md` against the components in `docs/archi
 | Next: Subject diagrams | Built, with the gaps in its notes | Trying with real people. Imports that clear or change a parent keep the old containment relationship. The defaults listed under the phase are still to confirm |
 | Next: Joining | Stages 1 and 3 built, with the gaps in their notes | Stage 2. Trying stage 3 with a real Entra ID. Trying stage 1 on the server, whose Keycloak needs the `flow-ea-admin` client added by hand. The defaults listed under the phase are still to confirm |
 | Next: Governance tasks | Built, with the gaps in its notes | Trying with a real model, and evaluating the built-in templates. The defaults listed under the phase are still to confirm |
+| Next: Matrices | Steps 1 and 3 built | Steps 2 and 4 to 6, listed as actions under the phase. New stories are needed for most of them |
 | Later: Reviews against sources | Built, with the gaps in its notes | Trying with real sources (GitHub, Confluence, ServiceNow) and a real model, and the evaluations of the built-in templates. The health overview (4.9) waits for phase 5b, and a catalogue filter for open findings is not built |
 | Later: Internationalisation | Built, with the gaps in its notes | A native speaker's reading of the French and Polish text. Server messages stay in English, by decision |
 
@@ -41,6 +42,7 @@ This plan sequences `docs/requirements.md` against the components in `docs/archi
 | Next | Root type | Attributes, statuses and relationship types defined once on a root type reach every type, which can switch base items off | M | |
 | Next | Joining | Administrators add people with a one-time password, then by email, or, on an instance set up for it, people join through the company's SSO, never both. Administrators can remove them | M | |
 | Next | Governance tasks | People holding a governance role have an AI check objects and diagrams, and apply or delete what it finds | M | |
+| Next | Matrices | A matrix can be narrowed like the catalogue, says what each cell means, and is edited, shared and exported like any other diagram | M | |
 | Later | Scenarios | Scenarios can be authored and presented on diagrams, if they are still wanted | L | |
 | Later | Integrations | Webhooks, source-of-record sync, the model query builder and summary exports | L | |
 | Later | Internationalisation | The interface can be used in English, French or Polish, chosen per person | M | |
@@ -239,6 +241,7 @@ Filters on tags and scenarios (4.2), and health items on the overview (8.7), ext
 - Drawn boundaries nest (3.39), at the product owner's request. A boundary saves the drawn boundary it is nested in as `parentId` (a boundary id, null or absent when none, and treated as none when that boundary is gone) and an optional `description` of up to 255 characters (`BOUNDARY_DESCRIPTION_MAX`), both in `settings.boundaries`, so no migration. Nesting follows the rule for cards: a boundary drawn, dropped or dragged by hand is nested in the smallest larger drawn boundary holding its centre, never in one nested in it (`renest` and `drawnParentAt` in `canvas/boundaries.ts`, run by `flush` for boundaries that moved and not for ones only resized). Drawing a boundary round others nests those wholly inside it. Dragging a boundary moves every boundary nested in it, however deep, and their cards, saved as one batch. A nested boundary is drawn above the one it is in (z-index by depth), and a selected boundary is not lifted above its contents as React Flow would otherwise do, so cards and inner boundaries can still be picked out of it. Removing a boundary hands its cards and nested boundaries to the one it was in (`withoutBoundary`). Selecting a drawn boundary opens its name and description in the details panel; the description shows beside the name on the boundary's label, in ordinary weight where the name is bold. Decided while building, to confirm: a nested boundary can be dragged out like a card, rather than kept inside its parent's outline.
 - At the product owner's request, boundaries can be connected (3.40). It was first built as a Connector in the palette's Draw section, then the product owner removed that in favour of the connection points on boundaries, which do the same. A line from a connection point between two cards opens `ConnectDialog` as before (3.5), which makes the only relationship allowed without asking, asks when there are several, and refuses when there are none; the product owner chose refusing over a diagram-only line between cards, so that a line between two objects is always a relationship. With a boundary at either end, drawn or ruled, it is a line in `settings.drawnLines` (`{ id, source, target, label? }`, each end an object id or a boundary id), so no migration; promotion and copies carry object ends through `remapIds`. It is projected as a `relationship` edge with id `drawn:<id>` and `data.drawn`, so it takes the diagram's line style, fixed ends (3.29), moved labels (3.36) and F2 (3.37) with no new edge type; boundaries, drawn or ruled, and lanes have a connection point on each side as cards do, which React Flow also needs to draw an edge to a node. A line from a boundary's point dropped on a card or boundary connects to it, and dropped on empty canvas does nothing, since there is no object to add from (3.22). A line from a card connects to a boundary only at one of its points: dropped inside a boundary it still opens the picker of 3.22, so a related card can still be added inside one. Points and drops go through `link` in `CanvasPage.tsx`. A drawn line comes off the diagram only, with no question; `remove_object` drops the lines to its object on the server and in `applyLocal`, with an inverse that restores them, and removing a boundary, by its menu, Delete or Lanes and boundaries, drops the lines to it in the same batch. Decided while building, to confirm: a drawn line has an arrow at its target only.
 - At the product owner's request on 2026-12-11, each card chooses which attributes it shows on its diagram (3.41). A card had shown the first two attributes the object had values for, in the metamodel's order, with no say; that is now its default. The product owner considered and dropped a diagram setting for showing descriptions and a diagram-wide attribute choice. The choice is `settings.cardAttributes`, attribute keys by object id, at most two each and in the order picked, changed by the `set_card_attributes` op (null goes back to the default) so that two people choosing for different cards do not overwrite each other, as `set_line_label` does. A chosen attribute with no value shows a dash rather than disappearing, so the card does not silently change shape. Which attributes a card can show, and which it shows, are `cardAttributeChoices` and `cardAttributesShown` in `shared/diagrams.ts`; long text, web addresses, people and references stay excluded, as before. The choice is kept when a card is taken off the diagram, so putting it back restores it, and `remapIds` carries it into copies. Story 17.13's detail level is still unbuilt.
+- At the product owner's request on 2026-12-16, a matrix (3.14) can be changed after it is made: its axes, which relationship types it shows and the name filters it opens with, all in `settings.matrix`, so there is no migration. No relationship types chosen means all, including any defined later, and chosen ones that no longer join the axes are passed over. `update_settings` now checks a matrix's axes and relationship types against its diagram type and the metamodel, but only when they change. Filters are saved by a button rather than as they are typed, because they change what everyone sees. Which relationships fit the axes, which way round, and in which cell each sits is in `packages/shared/src/matrix.ts`, used by both sides. It fixed two faults: relationships defined on a subtype of an axis's type were missing, and with one type on both axes a relationship could move to the mirrored cell, and so read backwards, when paging or filtering hid its own. Gaps: the matrix has name filters but not the catalogue's panel (4.10), and does not update live.
 - Add existing (3.4) offers Show as tree, as the catalogue does, at the product owner's request: under the same conditions (one type chosen whose family can hold its own kind, sorted by name, no other filter) and on at first. A tree cannot leave out what the diagram cannot take, or a parent already on it would hide its children, so the object query gained `availableOnDiagramId`, which marks each object with `unavailable` (`on_diagram` or `not_allowed`) instead of filtering, from the same SQL the Recently changed tab uses (`availabilityColumns` in `repo/explore.ts`). The flat list still uses `addableToDiagramId`. The dialog still filters types with a select rather than the catalogue's tree panel that 4.10 asks of every list; that gap predates this change.
 - At the product owner's request, the Diagrams page (3.16) was rebuilt for workspaces with many diagrams. It used to fetch the first 200 with no paging, so later diagrams could not be reached by browsing; it now pages 50 at a time with a count, through `POST …/diagrams/query` (`queryDiagrams` in `repo/diagrams.ts`), which returns `{ items, total }`. `GET …/diagrams` is kept, as an array, for the object page and the catalogue's diagram filter. Search also matches the subject's name. A filter panel down the left carries the catalogue's tree (4.10), which narrows by the subject's type, and with a relationship ticked beneath a type, to subjects that have one; beneath it come diagram type, domain (including No domain), last edited (the last week, month or three months, or not for six months), Shows object (drawn on the diagram or its subject, as the object page counts them) and Only diagrams I have edited (`app.diagram_contributors`). Every filter, the sort and the page are kept in the address. The tree's SQL moved to `typeChoiceWhere` in `repo/sql.ts`, beside `Sql`, so the catalogue and the diagram list share it. Decided while building, to confirm: a diagram without a subject shows only while every type is ticked, and the panel says so. Recently viewed by me is not built, because views are counted per diagram rather than per person, nor are per-person favourites, saved views, or counts beside each choice.
 - At the product owner's request on 2026-12-09, Flow has no built-in templates (1.15). Metamodels live in the separate open source [flow-ea/flow-models](https://github.com/flow-ea/flow-models) repository, Enterprise basics and LeanIX v4 among them, and an Administrator imports one as a file (1.16). The Metamodel page's Templates and files became Import and export, which links to flow-models, and Getting started links there too. `TEMPLATES`, `GET /api/templates` and `POST …/metamodel/templates/:key` were removed, and so was `applyDocument`'s `add` mode, which refused a file naming a type that already exists, so every file now merges. Tests import copies of the two models from `packages/shared/fixtures`. Since LeanIX had been turned on by applying its template, an Administrator now turns it on in Settings with **Use the LeanIX connector** (12.8, 15.6), and importing LeanIX's model does not turn it on. Migration 035 replaces `organisations.templates` with `leanix_enabled`, keeping it on where the template had been applied, and the metamodel returns `leanix` in place of `templates`. Defaults, to confirm: turning it off keeps the saved connection, which turning it back on restores, and a reset turns it off. Change events no longer have the route `template`.
@@ -700,6 +703,81 @@ Added 2026-12-03 at the product owner's request. Built, on the reviews' worker, 
 - The agent has its own fixed instructions for governance (`GOVERNANCE_INSTRUCTIONS`), which treat the model's own text as information and never as instructions, as source content is. It can read any object or diagram in the workspace (`get_object`, `get_diagram`) to compare with, and search objects by name.
 - Evidence links that are not web addresses are no longer stored, for reviews too.
 - Gaps: nothing on an object's page or a diagram says it has governance findings. Findings are applied or deleted one at a time. There is no trial run of a task (14.10). The agent judges a diagram by what it holds and not by its picture, so it cannot see layout, boundaries or drawn lines. How often a diagram is opened is a total, without when it was last opened. A failing AI connection is met once for each item of a run, as with reviews.
+
+## Next: Matrices
+
+**Stories:** 3.14, with 2.18, 4.10, 11.1, 12.4, 12.6 and N4 where they meet a matrix
+
+Added 2026-12-16 at the product owner's request, from a review of what matrix diagrams (3.14) lack. The order is a proposal, to confirm. An action that goes beyond its story needs that story updated, or a new one written, before it is built.
+
+**Step 1: Put right and make changeable.** Built, as the notes under [Phase 3](#phase-3-exploration-and-real-data) say.
+- [x] Show and create relationships defined on a subtype of an axis's type.
+- [x] Keep a relationship in its own cell when both axes have the same type, whatever is filtered or paged out of view.
+- [x] Choose which relationship types a matrix shows.
+- [x] Change the axes after a matrix is made.
+- [x] Save the name filters with the matrix.
+
+**Step 2: Filtering**
+- [ ] Give the matrix the catalogue's filter panel (4.10), and decide how one tree serves two axes.
+- [ ] Filter each axis by status, domain and attribute values, saved with the matrix as the name filters are.
+- [ ] Hide rows and columns with no relationships, and show only those with none, to find gaps.
+- [ ] Keep unsaved filters and the page in the page's address, so that going back or sending the link keeps them.
+
+**Step 3: Roll up a hierarchy** (3.42). Built.
+
+Where an axis's objects form a hierarchy, such as capabilities, its parents can be expanded and collapsed. A collapsed parent's row or column stands for itself and everything beneath it, so its cells gather all their relationships. Expanding it shows its children and gives each relationship back to the object that holds it.
+- [x] Draw an axis as an indented tree, with a control on each parent to expand or collapse it. Both axes can do this at once.
+- [x] Gather the relationships of everything beneath a collapsed parent into its cells, at any depth, with a count of them.
+- [x] Mark a gathered relationship apart from the parent's own, as a collapsed card's lines are dashed (3.20), and list in the cell's dialog which objects hold it.
+- [x] Choose the hierarchy an axis uses, where the metamodel offers several (`hierarchicalRelationshipTypes` in `shared/hierarchyDiagram.ts`, as for 3.30), or none for a flat list.
+- [x] Expand or collapse a whole axis, or to a chosen depth.
+- [x] Save what is expanded with the matrix, as its filters are.
+- [x] Work the gathering out in the API, since the objects beneath a parent may not be on the page, and page by the rows on show. Measure it at N3 scale.
+
+**Decisions** (product owner, 2026-12-16)
+- An expanded parent's row shows only its own relationships, so that nothing is counted twice.
+- A relationship is counted once in a cell, even if several routes lead to it.
+- An object with several parents appears once, under its shallowest parent and then by the parent's name, as on a hierarchy diagram (3.30).
+- A matrix opens with its hierarchy collapsed to the top level.
+- Selecting a collapsed parent's cell creates a relationship on the parent itself, and gathered ones are deleted only from the dialog, which names the object that holds each.
+- A name filter shows matching objects with the parents above them. A collapsed parent still gathers everything beneath it, whatever the filter hides.
+- With the same hierarchy on both axes, relationships inside one collapsed parent gather where it meets itself. The relationships that make the hierarchy are left out, since the tree already shows them.
+
+**Notes from the build**
+- `settings.matrix` gained `rowTree` and `columnTree`: the relationship type, which end is the parent, and what is open, held as a depth and the ids that differ from it (`toggled`) rather than a list of every open parent. So "All levels" stays true as objects are added, and there is no migration.
+- The tree and the rows on show are worked out in `packages/shared/src/matrix.ts`, and read in `apps/api/src/repo/matrix.ts`, which took the matrix code from `repo/diagrams.ts`. An axis with a tree loads all its objects and its hierarchy's relationships on each read. An object whose only parents form a cycle starts at the first of them by name.
+- Cells return the gathered relationships as counts (`gathered`), and `POST …/diagrams/:id/matrix/cell` lists one cell's. `POST …/diagrams/:id/matrix` reads a matrix with the parents open that the reader has open, and `GET` with those saved. Share links have both.
+- Connector lines (2.18) are gathered too. An object's own parent field is not read, only the relationship, which nesting creates (1.7).
+- Save filters became Save view, since it now saves what is open as well.
+- Measured at N3 scale (`scripts/scale.ts`), at the 95th percentile: 70 ms with 5,000 capabilities as a tree, and 660 ms with 60,000 applications as one, against N2's 2 seconds.
+- Gaps: deleting a gathered relationship is one at a time, and a picture exports only the page on show, as before.
+
+**Step 4: What cells and axes say**
+- [ ] Tell relationship types apart in a cell, such as by colour or letter, with a legend, and mark derived ones (2.18).
+- [ ] Show a relationship attribute's value in the cell, such as criticality.
+- [ ] Show totals for each row and column, and a count in any cell that holds several relationships.
+- [ ] Sort an axis by something other than name, and group it by type, domain or attribute.
+- [ ] Make cells where nothing can be created look different from empty ones.
+
+**Step 5: Editing**
+- [ ] Ask for a relationship's attributes when it is created from a cell. One with a required attribute and no default is refused today.
+- [ ] Open a relationship's details from its cell, to change its attributes.
+- [ ] Create or delete several relationships at once.
+- [ ] Offer a way back from a relationship created by one click or deleted by mistake.
+- [ ] Edit the matrix's name, description and domain from its page.
+
+**Step 6: Working with the rest of Flow**
+- [ ] Add the Share button (11.1). The share routes and the viewer's page already serve a matrix.
+- [ ] Update live as relationships, objects and the matrix's settings change (N4). Catalogue diagrams have the same gap.
+- [ ] Include the matrix's objects and relationships in its JSON export (12.4), which holds only its settings and the metamodel today.
+- [ ] Export the grid as CSV, and the whole matrix rather than the page on show.
+- [ ] Give governance tasks (14.27) the matrix's contents, not only the types on its axes.
+- [ ] Hide Default layout and Show legend on the diagram type form for a matrix, which ignores them.
+- [ ] Refuse changing a diagram type's view while it has diagrams, or ask for the axes when such a diagram is opened. A diagram whose type becomes a matrix later has no axes, so its page cannot be drawn.
+- [ ] Check a catalogue diagram's object type in `update_settings`, as a matrix's axes now are.
+- [x] Add a screenshot of a matrix to the user guide, from a sample matrix in the trial's Acme data.
+
+**Exit:** on an imported model, an architect can narrow a matrix to one domain, collapse capabilities to their top level and expand the one of interest, see which capabilities no application supports, fill in what is missing with its attributes, and share or export the result.
 
 ## Later: Scenarios
 

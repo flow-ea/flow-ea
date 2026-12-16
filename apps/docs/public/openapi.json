@@ -8441,6 +8441,105 @@
                       "columnTypeId": {
                         "type": "string",
                         "format": "uuid"
+                      },
+                      "relationshipTypeIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 1000,
+                        "default": []
+                      },
+                      "rowQ": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "default": ""
+                      },
+                      "columnQ": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "default": ""
+                      },
+                      "rowTree": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "depth": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "default": 0
+                              },
+                              "toggled": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "maxItems": 5000,
+                                "default": []
+                              },
+                              "relationshipTypeId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "parentIsSource": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "relationshipTypeId",
+                              "parentIsSource"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "columnTree": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "depth": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "default": 0
+                              },
+                              "toggled": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "maxItems": 5000,
+                                "default": []
+                              },
+                              "relationshipTypeId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "parentIsSource": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "relationshipTypeId",
+                              "parentIsSource"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
                       }
                     },
                     "required": [
@@ -9793,7 +9892,7 @@
           "Diagrams"
         ],
         "summary": "Get part of a matrix diagram",
-        "description": "**Who may call it:** Members with any of these roles: Administrator, Architect, Viewer, Governance.",
+        "description": "With the parents open that were saved with the diagram, if an axis is a hierarchy.\n\n**Who may call it:** Members with any of these roles: Administrator, Architect, Viewer, Governance.",
         "parameters": [
           {
             "name": "org",
@@ -9897,6 +9996,272 @@
           },
           "404": {
             "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          }
+        },
+        "x-flow-roles": [
+          "admin",
+          "architect",
+          "viewer",
+          "governance"
+        ]
+      },
+      "post": {
+        "operationId": "readMatrix",
+        "tags": [
+          "Diagrams"
+        ],
+        "summary": "Get part of a matrix diagram with chosen parents open",
+        "description": "Expands and collapses the hierarchy on an axis. An expansion left out is the one saved with the diagram. `depth` opens every parent above that level, where 0 is the top, and each id in `toggled` is the other way.\n\n**Who may call it:** Members with any of these roles: Administrator, Architect, Viewer, Governance.",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "description": "The organisation's id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "description": "The workspace's id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The diagram's id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rowOffset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0
+                  },
+                  "columnOffset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 40
+                  },
+                  "rowQ": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "columnQ": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "rowExpansion": {
+                    "type": "object",
+                    "properties": {
+                      "depth": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "default": 0
+                      },
+                      "toggled": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 5000,
+                        "default": []
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "columnExpansion": {
+                    "type": "object",
+                    "properties": {
+                      "depth": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "default": 0
+                      },
+                      "toggled": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 5000,
+                        "default": []
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Matrix"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          }
+        },
+        "x-flow-roles": [
+          "admin",
+          "architect",
+          "viewer",
+          "governance"
+        ]
+      }
+    },
+    "/api/orgs/{org}/workspaces/{ws}/diagrams/{id}/matrix/cell": {
+      "post": {
+        "operationId": "listMatrixCell",
+        "tags": [
+          "Diagrams"
+        ],
+        "summary": "List the relationships gathered in a matrix cell",
+        "description": "The relationships that objects beneath a collapsed row or column hold, by those objects' names. Gives the first 100, and how many there are.\n\n**Who may call it:** Members with any of these roles: Administrator, Architect, Viewer, Governance.",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "description": "The organisation's id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ws",
+            "in": "path",
+            "required": true,
+            "description": "The workspace's id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The diagram's id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rowId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "columnId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "rowCollapsed": {
+                    "type": "boolean"
+                  },
+                  "columnCollapsed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "rowId",
+                  "columnId",
+                  "rowCollapsed",
+                  "columnCollapsed"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrixCell"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
           },
           "422": {
             "$ref": "#/components/responses/Error422"
@@ -10309,6 +10674,105 @@
                       "columnTypeId": {
                         "type": "string",
                         "format": "uuid"
+                      },
+                      "relationshipTypeIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 1000,
+                        "default": []
+                      },
+                      "rowQ": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "default": ""
+                      },
+                      "columnQ": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "default": ""
+                      },
+                      "rowTree": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "depth": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "default": 0
+                              },
+                              "toggled": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "maxItems": 5000,
+                                "default": []
+                              },
+                              "relationshipTypeId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "parentIsSource": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "relationshipTypeId",
+                              "parentIsSource"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "columnTree": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "depth": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "default": 0
+                              },
+                              "toggled": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "maxItems": 5000,
+                                "default": []
+                              },
+                              "relationshipTypeId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "parentIsSource": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "relationshipTypeId",
+                              "parentIsSource"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
                       }
                     },
                     "required": [
@@ -12855,6 +13319,222 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Matrix"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          }
+        }
+      },
+      "post": {
+        "operationId": "readSharedMatrix",
+        "tags": [
+          "Share links"
+        ],
+        "summary": "Get part of a shared matrix with chosen parents open",
+        "description": "For whoever holds the link. It needs no access token, and reaches only what the link does.\n\n**Who may call it:** Anyone, with no access token.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "The share link's token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The diagram's id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rowOffset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0
+                  },
+                  "columnOffset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 40
+                  },
+                  "rowQ": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "columnQ": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "rowExpansion": {
+                    "type": "object",
+                    "properties": {
+                      "depth": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "default": 0
+                      },
+                      "toggled": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 5000,
+                        "default": []
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "columnExpansion": {
+                    "type": "object",
+                    "properties": {
+                      "depth": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "default": 0
+                      },
+                      "toggled": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 5000,
+                        "default": []
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Matrix"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          }
+        }
+      }
+    },
+    "/api/share/{token}/w/diagrams/{id}/matrix/cell": {
+      "post": {
+        "operationId": "listSharedMatrixCell",
+        "tags": [
+          "Share links"
+        ],
+        "summary": "List the relationships gathered in a shared matrix cell",
+        "description": "For whoever holds the link. It needs no access token, and reaches only what the link does.\n\n**Who may call it:** Anyone, with no access token.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "The share link's token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The diagram's id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rowId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "columnId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "rowCollapsed": {
+                    "type": "boolean"
+                  },
+                  "columnCollapsed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "rowId",
+                  "columnId",
+                  "rowCollapsed",
+                  "columnCollapsed"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrixCell"
                 }
               }
             }
@@ -22322,6 +23002,105 @@
                       "columnTypeId": {
                         "type": "string",
                         "format": "uuid"
+                      },
+                      "relationshipTypeIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 1000,
+                        "default": []
+                      },
+                      "rowQ": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "default": ""
+                      },
+                      "columnQ": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "default": ""
+                      },
+                      "rowTree": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "depth": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "default": 0
+                              },
+                              "toggled": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "maxItems": 5000,
+                                "default": []
+                              },
+                              "relationshipTypeId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "parentIsSource": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "relationshipTypeId",
+                              "parentIsSource"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "columnTree": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "depth": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "default": 0
+                              },
+                              "toggled": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "maxItems": 5000,
+                                "default": []
+                              },
+                              "relationshipTypeId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "parentIsSource": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "relationshipTypeId",
+                              "parentIsSource"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
                       }
                     },
                     "required": [
@@ -22923,6 +23702,105 @@
               "columnTypeId": {
                 "type": "string",
                 "format": "uuid"
+              },
+              "relationshipTypeIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "maxItems": 1000,
+                "default": []
+              },
+              "rowQ": {
+                "type": "string",
+                "maxLength": 200,
+                "default": ""
+              },
+              "columnQ": {
+                "type": "string",
+                "maxLength": 200,
+                "default": ""
+              },
+              "rowTree": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "depth": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "default": 0
+                      },
+                      "toggled": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 5000,
+                        "default": []
+                      },
+                      "relationshipTypeId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "parentIsSource": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "relationshipTypeId",
+                      "parentIsSource"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "columnTree": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "depth": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "default": 0
+                      },
+                      "toggled": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 5000,
+                        "default": []
+                      },
+                      "relationshipTypeId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "parentIsSource": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "relationshipTypeId",
+                      "parentIsSource"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
               }
             },
             "required": [
@@ -25336,11 +26214,48 @@
               "items": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/TypedObject"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "objectTypeId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "depth": {
+                      "type": "integer",
+                      "description": "Its level in the axis's hierarchy, 0 at the top. This and the next three are absent when the axis is a flat list"
+                    },
+                    "children": {
+                      "type": "integer"
+                    },
+                    "expanded": {
+                      "type": "boolean",
+                      "description": "Whether its children follow it. If it has children and is not expanded, its cells also count what is beneath it"
+                    },
+                    "locked": {
+                      "type": "boolean",
+                      "description": "Held open because the name filter found something beneath it"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "objectTypeId"
+                  ]
                 }
               },
               "total": {
                 "type": "integer"
+              },
+              "levels": {
+                "type": "integer",
+                "description": "How many levels the hierarchy has"
               }
             },
             "required": [
@@ -25354,11 +26269,48 @@
               "items": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/TypedObject"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "objectTypeId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "depth": {
+                      "type": "integer",
+                      "description": "Its level in the axis's hierarchy, 0 at the top. This and the next three are absent when the axis is a flat list"
+                    },
+                    "children": {
+                      "type": "integer"
+                    },
+                    "expanded": {
+                      "type": "boolean",
+                      "description": "Whether its children follow it. If it has children and is not expanded, its cells also count what is beneath it"
+                    },
+                    "locked": {
+                      "type": "boolean",
+                      "description": "Held open because the name filter found something beneath it"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "objectTypeId"
+                  ]
                 }
               },
               "total": {
                 "type": "integer"
+              },
+              "levels": {
+                "type": "integer",
+                "description": "How many levels the hierarchy has"
               }
             },
             "required": [
@@ -25418,6 +26370,14 @@
                   "type": "string",
                   "format": "uuid"
                 },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "row",
+                    "column"
+                  ],
+                  "description": "Which of the two is the relationship's source"
+                },
                 "viaObjectId": {
                   "type": "string",
                   "format": "uuid"
@@ -25430,16 +26390,139 @@
                 "relationshipId",
                 "relationshipTypeId",
                 "rowId",
-                "columnId"
+                "columnId",
+                "from"
               ]
             }
+          },
+          "gathered": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "relationshipTypeId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "rowId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "columnId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "row",
+                    "column"
+                  ],
+                  "description": "Which of the two is the relationship's source"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "relationshipTypeId",
+                "rowId",
+                "columnId",
+                "from",
+                "count"
+              ]
+            },
+            "description": "Relationships held beneath a collapsed parent, counted by type. They are not in `cells`"
           }
         },
         "required": [
           "rows",
           "columns",
           "options",
-          "cells"
+          "cells",
+          "gathered"
+        ]
+      },
+      "MatrixCell": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "relationshipId": {
+                  "type": "string",
+                  "description": "The relationship's id, or a key of Flow's own if it is derived through a connector object"
+                },
+                "relationshipTypeId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "row",
+                    "column"
+                  ],
+                  "description": "Which of the two is the relationship's source"
+                },
+                "row": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "column": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "viaObjectId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "viaName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "relationshipId",
+                "relationshipTypeId",
+                "from",
+                "row",
+                "column"
+              ]
+            }
+          }
+        },
+        "required": [
+          "total",
+          "items"
         ]
       },
       "Me": {

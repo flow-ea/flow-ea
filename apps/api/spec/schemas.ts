@@ -306,11 +306,28 @@ export const ConnectorOptions = o({
 });
 export const ConnectorEnds = o({ object: FlowObject, lines: list(ConnectorLine), objects: list(FlowObject) });
 export const ExplodeResult = o({ id: id.nullable(), created: z.boolean(), diagramTypeId: id.optional() });
-const matrixAxis = o({ items: list(TypedObject), total: count });
+const matrixAxis = o({
+  items: list(TypedObject.extend({
+    depth: count.optional().describe('Its level in the axis\'s hierarchy, 0 at the top. This and the next three are absent when the axis is a flat list'),
+    children: count.optional(),
+    expanded: z.boolean().optional().describe('Whether its children follow it. If it has children and is not expanded, its cells also count what is beneath it'),
+    locked: z.boolean().optional().describe('Held open because the name filter found something beneath it'),
+  })),
+  total: count,
+  levels: count.optional().describe('How many levels the hierarchy has'),
+});
+const matrixEnd = z.enum(['row', 'column']).describe('Which of the two is the relationship\'s source');
 export const Matrix = o({
   rows: matrixAxis, columns: matrixAxis,
   options: list(o({ relationshipTypeId: id, label: z.string(), from: z.enum(['row', 'column']), derived })),
-  cells: list(o({ relationshipId: derivedId, relationshipTypeId: id, rowId: id, columnId: id, viaObjectId: id.optional(), viaName: z.string().optional() })),
+  cells: list(o({ relationshipId: derivedId, relationshipTypeId: id, rowId: id, columnId: id, from: matrixEnd, viaObjectId: id.optional(), viaName: z.string().optional() })),
+  gathered: list(o({ relationshipTypeId: id, rowId: id, columnId: id, from: matrixEnd, count })).describe('Relationships held beneath a collapsed parent, counted by type. They are not in `cells`'),
+});
+export const MatrixCell = o({
+  total: count,
+  items: list(o({
+    relationshipId: derivedId, relationshipTypeId: id, from: matrixEnd, row: o({ id, name: z.string() }), column: o({ id, name: z.string() }), viaObjectId: id.optional(), viaName: z.string().optional(),
+  })),
 });
 const shareLink = { id, diagramId: id, limitToDiagram: z.boolean(), view: shareView.nullable(), createdBy: id.nullable(), createdByName: z.string().nullable(), createdAt: time };
 export const ShareLink = o(shareLink);

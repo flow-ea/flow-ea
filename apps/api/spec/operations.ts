@@ -1,7 +1,7 @@
 import {
   ACCESS, aiModelsInput, aiSettingsInput, announcementInput, attributeInput, attributeUpdate, authorityInput, bulkObjectUpdate, bulkRelationshipUpdate, catalogueTypeFilter, connectFinish, connectStart,
   diagramCreate, diagramOpBatch, diagramQuery, diagramSettings, diagramTypeInput, diagramUpdate, editingMarkInput, findingAccept, findingCountsQuery, findingQuery, findingReject,
-  governanceFindingQuery, governanceRunCreate, governanceTaskInput, importRun, initiativeItemsInput, leanixSettingsInput, liveMarkInput, locatorsInput, myPreferences, objectQuery, objectTypeInput,
+  governanceFindingQuery, governanceRunCreate, governanceTaskInput, importRun, initiativeItemsInput, leanixSettingsInput, liveMarkInput, locatorsInput, matrixCellQuery, matrixRead, myPreferences, objectQuery, objectTypeInput,
   reachQuery, recentObjectsQuery, relationshipQuery, relationshipTypeCreate, relationshipTypeInput, reviewInput, reviewSettingsInput, rootItemInput, runCreate, savedViewInput, shareLinkCreate,
   sourceInput, ssoSettingsInput, statusInput, workspaceCopyInput, workspaceDeleteInput, workspaceRenameInput,
 } from '@flow-ea/shared';
@@ -242,7 +242,9 @@ op('GET', `${W}/diagrams/:id/related`, 'listDiagramRelated', 'modelRead', 'List 
 op('GET', `${W}/diagrams/:id/connector-options`, 'listConnectorOptions', 'modelRead', 'List the connectors two objects on a diagram could have', s.ConnectorOptions, { query: r.endsQuery, errors: [422] });
 op('GET', `${W}/diagrams/:id/connector-ends`, 'listConnectorEnds', 'modelRead', 'List the lines a connector object would draw on a diagram', s.ConnectorEnds, { query: r.onDiagramQuery, errors: [422] });
 op('POST', `${W}/diagrams/:id/explode`, 'explodeConnector', 'modelWrite', 'Open a connector object\'s diagram, or create it', s.ExplodeResult, { body: r.explodeInput });
-op('GET', `${W}/diagrams/:id/matrix`, 'getMatrix', 'modelRead', 'Get part of a matrix diagram', s.Matrix, { query: r.matrixQuery, errors: [422] });
+op('GET', `${W}/diagrams/:id/matrix`, 'getMatrix', 'modelRead', 'Get part of a matrix diagram', s.Matrix, { query: r.matrixQuery, errors: [422], description: 'With the parents open that were saved with the diagram, if an axis is a hierarchy.' });
+op('POST', `${W}/diagrams/:id/matrix`, 'readMatrix', 'modelRead', 'Get part of a matrix diagram with chosen parents open', s.Matrix, { body: matrixRead, errors: [422], description: 'Expands and collapses the hierarchy on an axis. An expansion left out is the one saved with the diagram. `depth` opens every parent above that level, where 0 is the top, and each id in `toggled` is the other way.' });
+op('POST', `${W}/diagrams/:id/matrix/cell`, 'listMatrixCell', 'modelRead', 'List the relationships gathered in a matrix cell', s.MatrixCell, { body: matrixCellQuery, errors: [422], description: 'The relationships that objects beneath a collapsed row or column hold, by those objects\' names. Gives the first 100, and how many there are.' });
 op('GET', `${O}/diagram-defaults`, 'getDiagramDefaults', 'modelRead', 'Get the settings new diagrams start with', s.DiagramSettings);
 op('PATCH', `${O}/diagram-defaults`, 'updateDiagramDefaults', 'orgAdmin', 'Change the settings new diagrams start with', s.DiagramSettings, { body: diagramSettings.partial() });
 
@@ -304,6 +306,8 @@ op('GET', `${S}/metamodel`, 'getSharedMetamodel', 'public', 'Get the metamodel f
 op('GET', `${S}/w/diagrams/:id`, 'getSharedDiagram', 'public', 'Get a shared diagram', s.DiagramContent, { description: share });
 op('GET', `${S}/w/diagrams/:id/info`, 'getSharedDiagramInfo', 'public', 'Get a shared diagram\'s details alone', s.Diagram, { description: share });
 op('GET', `${S}/w/diagrams/:id/matrix`, 'getSharedMatrix', 'public', 'Get part of a shared matrix', s.Matrix, { description: share, query: r.matrixQuery, errors: [422] });
+op('POST', `${S}/w/diagrams/:id/matrix`, 'readSharedMatrix', 'public', 'Get part of a shared matrix with chosen parents open', s.Matrix, { description: share, body: matrixRead, errors: [422] });
+op('POST', `${S}/w/diagrams/:id/matrix/cell`, 'listSharedMatrixCell', 'public', 'List the relationships gathered in a shared matrix cell', s.MatrixCell, { description: share, body: matrixCellQuery, errors: [422] });
 op('POST', `${S}/w/objects/query`, 'querySharedCatalogue', 'public', 'Get a shared catalogue\'s rows', s.ObjectPage, { description: share, body: r.sharedCatalogueQuery });
 op('POST', `${S}/w/diagrams/:id/view`, 'recordSharedView', 'public', 'Report a view of a shared diagram', null, { description: 'Answers without counting it, since nobody is signed in.' });
 

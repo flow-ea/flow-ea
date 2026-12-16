@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { ACCESS, emailDomain, hasAccess, isAdministrator, mustUseCompanySignIn, ssoSettingsInput, announcementInput, catalogueTypeFilter, editingMarkInput, initiativeItemsInput, liveMarkInput, myPreferences, RESET_SIGN_IN_SECONDS, workspaceCopyInput, workspaceDeleteInput, workspaceRenameInput, shareLinkCreate, type ShareLanding, bulkObjectUpdate, bulkRelationshipUpdate, diagramCreate, diagramQuery, diagramOpBatch, diagramSettings, diagramUpdate, attributeCreate, attributeUpdate, diagramTypeInput, metamodelDocument, objectQuery, recentObjectsQuery, objectTypeInput, reachQuery, relationshipQuery, relationshipTypeCreate, relationshipTypeInput, rootItemInput, savedViewInput, statusInput, type AiModel, type ModelLibraryList, type Role } from '@flow-ea/shared';
+import { ACCESS, emailDomain, hasAccess, isAdministrator, mustUseCompanySignIn, ssoSettingsInput, announcementInput, catalogueTypeFilter, editingMarkInput, initiativeItemsInput, liveMarkInput, myPreferences, RESET_SIGN_IN_SECONDS, workspaceCopyInput, workspaceDeleteInput, workspaceRenameInput, shareLinkCreate, type ShareLanding, bulkObjectUpdate, bulkRelationshipUpdate, diagramCreate, diagramQuery, diagramOpBatch, diagramSettings, diagramUpdate, attributeCreate, attributeUpdate, diagramTypeInput, matrixCellQuery, matrixRead, metamodelDocument, objectQuery, recentObjectsQuery, objectTypeInput, reachQuery, relationshipQuery, relationshipTypeCreate, relationshipTypeInput, rootItemInput, savedViewInput, statusInput, type AiModel, type ModelLibraryList, type Role } from '@flow-ea/shared';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyReply, type FastifyRequest, type RouteOptions } from 'fastify';
 import { parse as parseYaml, stringify as toYaml } from 'yaml';
@@ -759,10 +759,10 @@ export function buildApp(deps: {
     const result = await diagrams.explodeConnector(tx, ctx, ws(req), dId(req), b.objectId, b);
     return result.created ? answerCreated(reply, result) : result;
   }));
-  app.get(`${W}/diagrams/:id/matrix`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const q = requests.matrixQuery.parse(req.query);
-    return diagrams.matrixForDiagram(tx, ws(req), dId(req), q);
-  }));
+  app.get(`${W}/diagrams/:id/matrix`, (req) => inOrg(req, ACCESS.modelRead, (tx) => diagrams.matrixForDiagram(tx, ws(req), dId(req), requests.matrixQuery.parse(req.query))));
+  // The same, with which parents are open, which can be too much for an address (3.42).
+  app.post(`${W}/diagrams/:id/matrix`, (req) => inOrg(req, ACCESS.modelRead, (tx) => diagrams.matrixForDiagram(tx, ws(req), dId(req), matrixRead.parse(req.body))));
+  app.post(`${W}/diagrams/:id/matrix/cell`, (req) => inOrg(req, ACCESS.modelRead, (tx) => diagrams.matrixCellForDiagram(tx, ws(req), dId(req), matrixCellQuery.parse(req.body))));
   app.get(`${W}/diagrams/:id/export`, (req, reply) => inOrg(req, ACCESS.modelRead, async (tx) => {
     const { rows: [d] } = await tx.query(
       `SELECT d.*, t.name AS type_name FROM app.diagrams d JOIN app.diagram_types t ON t.id = d.diagram_type_id WHERE d.id = $1 AND d.workspace_id = $2`, [dId(req), ws(req)],
@@ -914,8 +914,15 @@ export function buildApp(deps: {
   }));
   app.get(`${S}/w/diagrams/:id/matrix`, (req) => inShare(req, async (tx, link) => {
     await sharing.assertReachable(tx, link, dId(req));
-    const q = requests.matrixQuery.parse(req.query);
-    return diagrams.matrixForDiagram(tx, link.workspaceId, dId(req), q);
+    return diagrams.matrixForDiagram(tx, link.workspaceId, dId(req), requests.matrixQuery.parse(req.query));
+  }));
+  app.post(`${S}/w/diagrams/:id/matrix`, (req) => inShare(req, async (tx, link) => {
+    await sharing.assertReachable(tx, link, dId(req));
+    return diagrams.matrixForDiagram(tx, link.workspaceId, dId(req), matrixRead.parse(req.body));
+  }));
+  app.post(`${S}/w/diagrams/:id/matrix/cell`, (req) => inShare(req, async (tx, link) => {
+    await sharing.assertReachable(tx, link, dId(req));
+    return diagrams.matrixCellForDiagram(tx, link.workspaceId, dId(req), matrixCellQuery.parse(req.body));
   }));
   // A catalogue diagram's rows (3.15): only its type, and only the columns it shows.
   app.post(`${S}/w/objects/query`, (req) => inShare(req, async (tx, link) => {
