@@ -1,6 +1,20 @@
 {
   "organisation": "Acme",
   "metamodel": "enterprise-basics",
+  "metamodelAdditions": {
+    "relationshipTypes": [
+      {
+        "name": "contains", "inverseName": "is part of", "description": "Groups capabilities beneath a broader one.",
+        "source": "Business Capability", "target": "Business Capability", "cardinality": "one_to_many", "containment": true
+      }
+    ],
+    "diagramTypes": [
+      {
+        "name": "Capability matrix", "description": "Which applications support each capability, as a grid.",
+        "renderer": "matrix", "objectTypes": ["Application", "Business Capability"]
+      }
+    ]
+  },
   "liveWorkspace": "Live",
   "editingWorkspace": "Acme editing",
   "members": [
@@ -8,6 +22,9 @@
     { "username": "viewer", "roles": ["viewer"] }
   ],
   "objects": [
+    { "type": "Business Capability", "name": "Customer and Sales", "status": "Live", "attributes": { "Strategic importance": "Differentiating" } },
+    { "type": "Business Capability", "name": "Operations", "status": "Live", "attributes": { "Strategic importance": "Enabling" } },
+    { "type": "Business Capability", "name": "Finance", "status": "Live", "attributes": { "Strategic importance": "Enabling" } },
     { "type": "Business Capability", "name": "Customer Management", "status": "Live", "attributes": { "Strategic importance": "Differentiating" } },
     { "type": "Business Capability", "name": "Order Management", "status": "Live", "attributes": { "Strategic importance": "Differentiating" } },
     { "type": "Business Capability", "name": "Billing and Invoicing", "status": "Live", "attributes": { "Strategic importance": "Enabling" } },
@@ -34,6 +51,14 @@
     { "type": "Technology", "name": "Node.js 22", "status": "Live", "attributes": { "End of support": "2027-04-30" } }
   ],
   "relationships": [
+    { "source": "Customer and Sales", "type": "contains", "target": "Customer Management" },
+    { "source": "Customer and Sales", "type": "contains", "target": "Order Management" },
+    { "source": "Customer and Sales", "type": "contains", "target": "Customer Analytics" },
+    { "source": "Operations", "type": "contains", "target": "Inventory Management" },
+    { "source": "Operations", "type": "contains", "target": "Fulfilment and Shipping" },
+    { "source": "Finance", "type": "contains", "target": "Billing and Invoicing" },
+    { "source": "Finance", "type": "contains", "target": "Financial Reporting" },
+
     { "source": "Acme CRM", "type": "realises", "target": "Customer Management" },
     { "source": "Customer Portal", "type": "supports", "target": "Customer Management" },
     { "source": "Customer Portal", "type": "supports", "target": "Order Management" },
@@ -91,6 +116,12 @@
         ["Customer Management", "Order Management", "Billing and Invoicing", "Inventory Management", "Fulfilment and Shipping", "Financial Reporting", "Customer Analytics"],
         ["Acme CRM", "Customer Portal", "Order Hub", "Billing Engine", "Legacy ERP", "Warehouse Manager", "Shipping Gateway", "Finance Ledger", "Insights Platform"]
       ]
+    },
+    {
+      "name": "Acme application support",
+      "type": "Capability matrix",
+      "description": "Which applications support each capability. Expand a capability to see what is beneath it.",
+      "matrix": { "rows": "Business Capability", "columns": "Application", "rowHierarchy": "contains", "expanded": ["Customer and Sales"] }
     }
   ]
 }

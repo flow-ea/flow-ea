@@ -39,8 +39,8 @@ This documentation is served beside it at http://localhost:5173/docs/.
 
 The sample organisation, Acme, comes from `trial/acme.json`:
 
-- the `enterprise-basics` metamodel
-- 22 applications, capabilities and technologies, 34 relationships between them, and two diagrams
+- the `enterprise-basics` metamodel, with two additions: a **contains** relationship that groups capabilities, and a **Capability matrix** diagram type
+- 25 applications, capabilities and technologies, 41 relationships between them, and three diagrams: two drawn on the canvas, and a [matrix](/docs/user-guide/diagrams/#use-a-matrix) of which applications support each capability, whose capabilities expand and collapse
 - a workspace called `Live` marked Live, with `Acme editing` as its editing workspace
 
 It is added through the API as people would add it, so every rule applies and its history is recorded. It refuses to write to anything but the in-memory database, so it can never add Acme to an installed stack.

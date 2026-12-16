@@ -34,7 +34,7 @@ const objects = await get(`${W}/objects?limit=100`);
 const object = (name) => (objects.items ?? objects).find((o) => o.name === name).id;
 
 /**
- * Each screenshot: the page it shows, what to wait for, and optionally what to do first and which part to keep.
+ * Each screenshot: the page it shows, what to wait for, and optionally what to do first, which part to keep and the window's size.
  * Names match the documentation page that uses them.
  */
 const SHOTS = [
@@ -45,6 +45,7 @@ const SHOTS = [
   { name: 'diagrams', path: '/diagrams' },
   // With the details panel hidden, the diagram has the room to be read.
   { name: 'canvas', path: () => `/diagrams/${diagram('Acme application landscape')}`, wait: '.react-flow__node', prepare: hideDetails },
+  { name: 'matrix', path: () => `/diagrams/${diagram('Acme application support')}`, wait: 'table.matrix td.gathered', viewport: { width: 1120, height: 540 } },
   {
     name: 'explore', path: '/explore', prepare: async (page) => {
       await page.getByPlaceholder('Find an object to start from').fill('Order Hub');
@@ -67,9 +68,10 @@ async function hideDetails(page) {
   await page.waitForTimeout(400);
 }
 
+const VIEWPORT = { width: 1440, height: 900 };
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'light', locale: 'en-GB' });
+const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2, colorScheme: 'light', locale: 'en-GB' });
 await context.addInitScript(([o, w]) => {
   localStorage.setItem('flow-ea.org', o);
   localStorage.setItem('flow-ea.workspace', w);
@@ -86,6 +88,7 @@ await page.locator('[type="submit"]').click();
 await page.locator('header.topbar').waitFor();
 
 for (const shot of SHOTS.filter((s) => !only.length || only.includes(s.name))) {
+  await page.setViewportSize(shot.viewport ?? VIEWPORT);
   await page.goto(`${WEB}${typeof shot.path === 'function' ? shot.path() : shot.path}`);
   await page.waitForLoadState('networkidle');
   if (shot.wait) await page.locator(shot.wait).first().waitFor();
