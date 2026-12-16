@@ -6,6 +6,7 @@ import type { Db } from '../src/db.js';
 import { startEmbedded } from '../src/embedded.js';
 import { migrate } from '../src/migrate.js';
 import type { ModelLibrary } from '../src/modelLibrary.js';
+import { conformance } from './conformance.js';
 
 const HOST = process.env.TEST_DB_HOST ?? '127.0.0.1:5433';
 const SUPERUSER = process.env.TEST_DB_SUPERUSER_PASSWORD ?? 'postgres-dev';
@@ -103,6 +104,8 @@ export async function startTestApp(opts: { openOrgCreation?: boolean; accounts?:
     // No model library unless a test gives one (1.26), so that no test reaches GitHub.
     modelLibrary: opts.modelLibrary ?? null,
   });
+  // Whatever a test asks for, its answers and the events it causes must be as documented (13.9, 18.13).
+  const documented = conformance(app);
   await app.ready();
 
   const as = (user: string) => {
@@ -125,7 +128,10 @@ export async function startTestApp(opts: { openOrgCreation?: boolean; accounts?:
 
   const stop = async () => {
     await app.close();
+    const { rows } = await workerPool.query('SELECT payload FROM app.events');
     await stopDatabase();
+    for (const r of rows) documented.event(r.payload);
+    documented.assert();
   };
   return { app, pool, workerPool, as, stop, modelRequests, accounts: accounts.all };
 }

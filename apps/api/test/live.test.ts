@@ -1,11 +1,18 @@
 import type { LiveServerMessage } from '@flow-ea/shared';
 import type { WebSocket } from 'ws';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { LIVE_SERVER } from '../spec/events.js';
+import { differences } from './conformance.js';
 import { ok, seedOrg, startTestApp, type TestApp } from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => { t = await startTestApp(); });
-afterAll(async () => { await t.stop(); });
+/** How messages differed from those the AsyncAPI document describes (18.13). */
+const undocumented = new Set<string>();
+afterAll(async () => {
+  await t.stop();
+  expect([...undocumented], 'Change LIVE_SERVER in apps/api/spec/events.ts, then run npm run spec -w @flow-ea/api').toEqual([]);
+});
 
 async function setup(prefix: string) {
   const s = await seedOrg(t, prefix);
@@ -36,6 +43,7 @@ async function open(path: string): Promise<Live> {
     onInit: (ws) => {
       ws.on('message', (raw) => {
         const m = JSON.parse(String(raw)) as LiveServerMessage;
+        for (const d of LIVE_SERVER[m.type] ? differences(LIVE_SERVER[m.type].payload, m) : ['not documented']) undocumented.add(`${m.type}: ${d}`);
         const i = waiting.findIndex((w) => w.type === m.type);
         if (i >= 0) waiting.splice(i, 1)[0]!.resolve(m);
         else received.push(m);

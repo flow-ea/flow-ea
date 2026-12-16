@@ -1,0 +1,73 @@
+---
+title: Events
+description: Every event Flow publishes, what it carries, and the messages of the live editing socket.
+---
+
+import Envelope from '../../../components/Envelope.astro';
+import Messages from '../../../components/Messages.astro';
+
+Every event Flow publishes to its broker, and every message of the live editing socket. To connect and start reading them, see [Receiving events](/docs/integrations/events/).
+
+The same is in [`asyncapi.json`](/docs/asyncapi.json), an [AsyncAPI](https://www.asyncapi.com/) 3.0 document, for generating code or opening in [AsyncAPI Studio](https://studio.asyncapi.com/). This page is made from it, and Flow's tests compare every event they cause with it.
+
+## What every event has
+
+| Part of the Kafka record | Holds |
+|---|---|
+| Topic | `flow-ea.events`, unless `EVENTS_TOPIC` names another |
+| Key | The organisation's id |
+| Header `event-id` | The event's id, as in its `id` |
+| Header `event-type` | The event's type, as in its `type` |
+| Value | JSON in UTF-8, with the fields below and `item` |
+
+<Envelope />
+
+**`item`** holds the item's `id`, its `state` after the change and its `previousState` before it. `state` is null once the item is archived or deleted. A `.created` event has no `previousState`.
+
+Events may gain fields, and there may be new types of event, in any release. Ignore what you do not know.
+
+## Objects
+
+<Messages of="object" />
+
+## Relationships
+
+<Messages of="relationship" />
+
+## Diagrams
+
+Moving, adding or removing things on a diagram emits no event. The [live editing socket](#live-editing) sends those.
+
+<Messages of="diagram" />
+
+## The metamodel
+
+The state of an updated or deleted type has the database's own field names, such as `plural_name`, where a created one has `pluralName`. Adding, changing or deleting an attribute or a status emits no event, but it raises `metamodelVersion` on every event after it. So when that goes up, read the metamodel again.
+
+<Messages of="object_type" />
+<Messages of="relationship_type" />
+<Messages of="diagram_type" />
+
+## Workspaces
+
+<Messages of="workspace" />
+
+## Findings
+
+From [reviews against sources](/docs/operations/reviews-against-sources/) and [governance tasks](/docs/user-guide/governance/).
+
+<Messages of="finding" />
+
+## Live editing
+
+A WebSocket on one diagram, at `/api/orgs/{org}/workspaces/{ws}/diagrams/{id}/live`. [Following a diagram live](/docs/integrations/events/#follow-a-diagram-live) says how to use it.
+
+### Messages you send
+
+<Messages operation="receiveLiveMessages" />
+
+### Messages you receive
+
+<Messages operation="sendLiveChanges" />
+
+A share link's viewers connect to `/api/share/{token}/w/diagrams/{id}/live` without signing in. They receive the same messages except `presence` and `left`.

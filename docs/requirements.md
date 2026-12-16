@@ -8,6 +8,8 @@ Personas: **Administrator** (owns the metamodel and settings), **Architect** (cr
 
 **Rule for documentation (16.6, N20).** A story is not done until the documentation site describes it as built: the user guide for what people see and do, Running Flow for how an installation is set up, run, upgraded or recovered, with a note on the Upgrade page for anything an existing installation must do, and the reference for file formats. Its screenshots show the screens as they are.
 
+**Rule for interfaces (13.9, 18.13, N21).** A story that adds or changes an API operation, an event or a live editing message is not done until its OpenAPI or AsyncAPI description says so, and the Integrations pages of the documentation site still say truly how to use it. A change that breaks programs already using an interface also gets a note on the Upgrade page.
+
 ## 1. Metamodel administration
 
 | ID | Story | Given | When | Then |
@@ -252,6 +254,7 @@ An organisation can govern change to one workspace, its Live workspace (8.8). Li
 | 13.6 | Verify a webhook | A request arrives | I check the timestamp and the HMAC signature | Only genuine, fresh requests are accepted |
 | 13.7 | Pause a webhook | A webhook exists | I disable it | No events are sent until I enable it |
 | 13.8 | Sync with a source of record | A CMDB or repository is registered as a source (14.6) and is authoritative | I configure a sync for a type from that source | Objects are created or updated from it, and synced attributes are read-only in the tool. A source already authoritative for review findings (14.12) can be turned into a sync without registering it again |
+| 13.9 | Learn how to use the API | I am writing a program that uses Flow | I open Integrations in the documentation (16.6) | I find how to sign in from a program, worked examples of reading, changing and importing a model, and how to handle refusals. A reference lists every operation with its parameters, request, answers, errors and the roles that may use it, and the same is published as OpenAPI at `/docs/openapi.json`. Until API keys exist (13.1), a program signs in as a Keycloak client of its own |
 
 ## 14. AI assistance
 
@@ -382,6 +385,8 @@ The tool emits an event whenever a metamodel definition (object, relationship or
 | `object.archived`, `relationship.archived` | An object or relationship is deleted, which archives it, including relationships archived with their object |
 | `object.restored`, `relationship.restored` | An Administrator restores an archived object or relationship |
 | `<item>.deleted` | A metamodel type or diagram is deleted, or an Administrator purges an archived object or relationship |
+| `workspace.copied`, `workspace.emptied`, `workspace.deleted` | A workspace is filled with a copy, emptied to be filled with one, or deleted. Its items emit nothing of their own (8.5, 8.8, 8.10) |
+| `finding.created`, `finding.accepted`, `finding.rejected`, `finding.closed` | A review or governance task raises a finding, or it is decided or closed (14.25) |
 
 | ID | Story | Given | When | Then |
 | --- | --- | --- | --- | --- |
@@ -397,6 +402,7 @@ The tool emits an event whenever a metamodel definition (object, relationship or
 | 18.11 | Emit change, archive and deletion events | An item from the table above exists | It is updated, archived, restored, deleted or purged, by any route | The matching event is emitted once per item after the change commits. It carries the content in 18.9, with the item's state after the change (empty once archived or deleted) and its state before it |
 | 18.12 | Emit from Live and editing workspaces | An organisation has a Live workspace (8.8) | Items change in the editing workspace, or a promotion changes Live | Both emit events as in 18.11, each carrying its workspace and whether it is Live, so consumers can take Live alone. The events of one promotion share a correlation ID (18.6) and record the route as promotion |
 | 18.10 | Receive events by webhook | A webhook exists, as in 13.5 | A creation event is emitted | It is delivered as a signed event, including `diagram.created` |
+| 18.13 | Learn how to receive events | I am writing a program that consumes events | I open Integrations in the documentation (16.6) | I find how to connect to the broker, a worked consumer, what delivery promises about order and repeats, and how to catch up through the API. A reference lists every event with when it is emitted and what it carries, and every message of the live editing socket, and the same is published as AsyncAPI at `/docs/asyncapi.json` |
 
 ## 19. Language
 
@@ -431,13 +437,14 @@ Targets are proposed starting points to confirm.
 | N11 | Compatibility | Works in current browsers | Latest two versions of Chrome, Edge, Firefox and Safari, desktop first, touch supported |
 | N12 | Reliability | Work is never lost | Autosave on every change, undo and redo for the session, version restore |
 | N13 | Extensibility | The metamodel changes without code changes | Types, attributes and diagram types configurable by an Administrator |
-| N14 | Interoperability | Data can move in and out | Open schema for JSON and YAML, documented REST API |
+| N14 | Interoperability | Data can move in and out | Open schema for JSON and YAML, a documented REST API (13.9) and documented events (18.13) |
 | N15 | Auditability | Changes are traceable | Every metamodel and model change records user, time and before and after |
 | N16 | Maintainability | Quality is observable | Logging, metrics and tracing on all services |
 | N17 | Recovery | Data can be restored | Daily backups, recovery point 24 hours, recovery time 4 hours |
 | N18 | Localisability | The interface can be translated | Every piece of text the web app shows comes from a translation file, with plurals handled as each language needs (Polish has several forms). Text missing from a language falls back to English. Adding a language needs only its file and a configuration change (19.6). A test fails when a key is missing from any of the files shipped with the product |
 | N19 | Consistency | Every list of objects or relationships is filtered the same way | Each such list has the catalogue's filter panel (4.10). A new list, or a rebuild of an existing one, is not done until it has |
 | N20 | Documentation | People can find out how to use and run what is built | Every story and change to installation, configuration or upgrade is described in the documentation site (16.6) when it ships, its links between pages are checked by the build, and the app's Help opens the page about each screen |
+| N21 | Interface documentation | What is documented about the API and events is what they do | The OpenAPI and AsyncAPI documents are made from the schemas the API checks requests with. Tests fail when a route, role, request, answer, error, event or live message differs from them, or when the published files are out of date |
 
 ## Open questions
 
