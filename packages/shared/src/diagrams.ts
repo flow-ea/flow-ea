@@ -70,7 +70,16 @@ export function withoutLinesTo(lines: DrawnLine[], ends: ReadonlySet<string>): D
   return lines.some((l) => ends.has(l.source) || ends.has(l.target)) ? lines.filter((l) => !ends.has(l.source) && !ends.has(l.target)) : lines;
 }
 
-export const matrixView = z.object({ rowTypeId: uuid, columnTypeId: uuid }).strict();
+export const matrixView = z.object({
+  rowTypeId: uuid,
+  columnTypeId: uuid,
+  /** The relationship types its cells show, derived ones (2.18) by their connector type's id. Empty shows every one that joins the axes. */
+  relationshipTypeIds: z.array(uuid).max(1000).default([]),
+  /** The name filters it opens with. */
+  rowQ: z.string().max(200).default(''),
+  columnQ: z.string().max(200).default(''),
+}).strict();
+export type MatrixSettings = z.infer<typeof matrixView>;
 export const catalogueView = z.object({
   objectTypeId: uuid,
   attributeKeys: z.array(z.string().min(1).max(100)).max(50).default([]),

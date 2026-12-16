@@ -347,7 +347,7 @@ describe('2.18: connections through a connector', () => {
     const matrix = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'M', diagramTypeId: matrixType, matrix: { rowTypeId: s.app, columnTypeId: s.app } }), 201);
     const cells = ok(await s.viewer.get(`${s.W}/diagrams/${matrix.id}/matrix`));
     expect(cells.options.find((o: any) => o.derived)).toMatchObject({ relationshipTypeId: s.iface, label: 'connects via Interface to' });
-    expect(cells.cells).toEqual([{ relationshipId: `derived:${line.id}`, relationshipTypeId: s.iface, rowId: crm, columnId: erp, viaObjectId: object.id, viaName: 'Orders API' }]);
+    expect(cells.cells).toEqual([{ relationshipId: `derived:${line.id}`, relationshipTypeId: s.iface, rowId: crm, columnId: erp, from: 'row', viaObjectId: object.id, viaName: 'Orders API' }]);
   });
 
   it('roll up from children, traced to the child', async () => {

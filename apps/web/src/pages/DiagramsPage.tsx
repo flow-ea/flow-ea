@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { Modal } from '../components/Modal';
 import { DomainField, useDomains } from '../components/ObjectFields';
+import { MatrixFields, matrixChoiceReady, type MatrixChoice } from '../components/MatrixFields';
 import { ErrorMessage, Field, Panel, useAction } from '../components/ui';
 import { useSession, type ModelObject } from '../session';
 import { NewHierarchyDiagram } from './NewHierarchyDiagram';
@@ -31,8 +32,7 @@ function NewDiagram({ metamodel, onClose }: { metamodel: Metamodel; onClose: () 
   const [name, setName] = useState('');
   const [diagramTypeId, setDiagramTypeId] = useState(types.find((t) => t.renderer === 'graph')?.id ?? types[0]?.id ?? '');
   const [domainId, setDomainId] = useState('');
-  const [rowTypeId, setRowTypeId] = useState('');
-  const [columnTypeId, setColumnTypeId] = useState('');
+  const [matrix, setMatrix] = useState<MatrixChoice>({ rowTypeId: '', columnTypeId: '', relationshipTypeIds: null });
   const [objectTypeId, setObjectTypeId] = useState('');
   const [attributeKeys, setAttributeKeys] = useState<string[]>([]);
   const chosen = types.find((t) => t.id === diagramTypeId);
@@ -52,7 +52,7 @@ function NewDiagram({ metamodel, onClose }: { metamodel: Metamodel; onClose: () 
       <form noValidate onSubmit={(e) => {
         e.preventDefault();
         void a.run(async () => {
-          const view = chosen?.renderer === 'matrix' ? { matrix: { rowTypeId, columnTypeId } } : chosen?.renderer === 'catalogue' ? { catalogue: { objectTypeId, attributeKeys } } : {};
+          const view = chosen?.renderer === 'matrix' ? { matrix: { ...matrix, relationshipTypeIds: matrix.relationshipTypeIds ?? [] } } : chosen?.renderer === 'catalogue' ? { catalogue: { objectTypeId, attributeKeys } } : {};
           const d = await api.post<{ id: string }>(`${W}/diagrams`, {
             name, diagramTypeId, subjectObjectId: chosen?.renderer === 'graph' ? subjectObjectId || null : null, domainId: domainId || null, ...view,
             ...(subjectGraph && excluded.size ? { excludeObjectTypeIds: [...excluded] } : {}),
@@ -62,7 +62,7 @@ function NewDiagram({ metamodel, onClose }: { metamodel: Metamodel; onClose: () 
       }}>
         <Field label={tr('Name')} error={a.fields.find((f) => f.field === 'name')?.message}><input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
         <Field label={tr('Diagram type')} error={a.fields.find((f) => f.field === 'diagramTypeId')?.message}>
-          <select value={diagramTypeId} onChange={(e) => { setDiagramTypeId(e.target.value); setExcluded(new Set()); }}>
+          <select value={diagramTypeId} onChange={(e) => { setDiagramTypeId(e.target.value); setExcluded(new Set()); setMatrix({ rowTypeId: '', columnTypeId: '', relationshipTypeIds: null }); }}>
             {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.renderer === 'graph' ? '' : ` (${t.renderer})`}</option>)}
           </select>
         </Field>
@@ -82,14 +82,7 @@ function NewDiagram({ metamodel, onClose }: { metamodel: Metamodel; onClose: () 
           </>
         )}
         {chosen?.renderer === 'matrix' && (
-          <>
-            <Field label={tr('Rows')} error={a.fields.find((f) => f.field === 'matrix')?.message}>
-              <select value={rowTypeId} onChange={(e) => setRowTypeId(e.target.value)}><option value="">{tr('Choose…')}</option>{axisTypes.map((t) => <option key={t.id} value={t.id}>{t.pluralName}</option>)}</select>
-            </Field>
-            <Field label={tr('Columns')}>
-              <select value={columnTypeId} onChange={(e) => setColumnTypeId(e.target.value)}><option value="">{tr('Choose…')}</option>{axisTypes.map((t) => <option key={t.id} value={t.id}>{t.pluralName}</option>)}</select>
-            </Field>
-          </>
+          <MatrixFields metamodel={metamodel} diagramTypeId={diagramTypeId} value={matrix} onChange={setMatrix} error={a.fields.find((f) => f.field === 'matrix')?.message} />
         )}
         {chosen?.renderer === 'catalogue' && (
           <>
@@ -112,7 +105,7 @@ function NewDiagram({ metamodel, onClose }: { metamodel: Metamodel; onClose: () 
         <div className="row">
           <button
             className="primary"
-            disabled={a.busy || !diagramTypeId || (subjectGraph && !preview.data) || (chosen?.renderer === 'matrix' && !(rowTypeId && columnTypeId)) || (chosen?.renderer === 'catalogue' && !objectTypeId)}
+            disabled={a.busy || !diagramTypeId || (subjectGraph && !preview.data) || (chosen?.renderer === 'matrix' && !matrixChoiceReady(matrix)) || (chosen?.renderer === 'catalogue' && !objectTypeId)}
           >{tr('Create diagram')}</button>
           <button type="button" onClick={onClose}>{tr('Cancel')}</button>
         </div>

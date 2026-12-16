@@ -1,3 +1,4 @@
+export * from './matrix.js';
 export * from './metamodel.js';
 export * from './attributes.js';
 export * from './dataModel.js';

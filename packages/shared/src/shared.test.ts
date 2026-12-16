@@ -1,3 +1,4 @@
+import { matrixCellOf, matrixOptionFits, matrixOptions, shownMatrixOptions } from './matrix.js';
 import { leanixMetamodelGaps, normaliseLeanixUrl } from './connectors.js';
 import { aroundBox, planMerge, boundarySize, centreWithin, diagramSettings, drawnBoundary, drawnParentId, hierarchicalRelationshipTypes, hierarchyPositions, hierarchyRootTypeIds, insideBox, subjectChildIds, walkHierarchy, type HierarchyChild } from './index.js';
 import { describe, expect, it } from 'vitest';
@@ -612,5 +613,40 @@ describe('planMerge (1.16)', () => {
   });
   it('lists nothing for a file that matches', () => {
     expect(planMerge(current as Parameters<typeof planMerge>[0], current)).toEqual({ changes: [], unchanged: 4 });
+  });
+});
+
+describe('matrices (3.14)', () => {
+  const types = [{ id: 'app', parentTypeId: null }, { id: 'saas', parentTypeId: 'app' }, { id: 'cap', parentTypeId: null }];
+  const rel = (id: string, sourceTypeId: string, targetTypeId: string) => ({ id, sourceTypeId, targetTypeId });
+  const found = (axes: { rowTypeId: string; columnTypeId: string }, ...r: ReturnType<typeof rel>[]) => matrixOptions(types, r, axes).map((o) => `${o.type.id} ${o.from}`);
+  it('finds relationships defined on an axis type, its subtypes and its ancestors', () => {
+    expect(found({ rowTypeId: 'app', columnTypeId: 'cap' }, rel('a', 'app', 'cap'), rel('s', 'saas', 'cap'), rel('b', 'cap', 'saas'), rel('x', 'app', 'app'))).toEqual(['a row', 's row', 'b column']);
+    expect(found({ rowTypeId: 'saas', columnTypeId: 'cap' }, rel('a', 'app', 'cap'))).toEqual(['a row']);
+  });
+  it('reads one way round where the axes are the same type, and both where they only overlap', () => {
+    expect(found({ rowTypeId: 'app', columnTypeId: 'app' }, rel('x', 'app', 'app'))).toEqual(['x row']);
+    expect(found({ rowTypeId: 'app', columnTypeId: 'saas' }, rel('x', 'app', 'app'))).toEqual(['x row', 'x column']);
+  });
+  it('offers a relationship only in the cells whose objects fit it', () => {
+    const axes = { rowTypeId: 'app', columnTypeId: 'cap' };
+    const option = { type: rel('s', 'saas', 'cap'), from: 'row' as const };
+    expect(matrixOptionFits(types, axes, option, 'saas', 'cap')).toBe(true);
+    expect(matrixOptionFits(types, axes, option, 'app', 'cap')).toBe(false);
+    // From a SaaS column to a SaaS row reads from the row in the mirrored cell instead.
+    const overlap = { rowTypeId: 'app', columnTypeId: 'saas' };
+    const back = { type: rel('x', 'app', 'app'), from: 'column' as const };
+    expect(matrixOptionFits(types, overlap, back, 'app', 'saas')).toBe(true);
+    expect(matrixOptionFits(types, overlap, back, 'saas', 'saas')).toBe(false);
+  });
+  it('gives a relationship the same cell whatever else is on show', () => {
+    const cellOf = (rows: string[], columns: string[]) => matrixCellOf(types, { rowTypeId: 'app', columnTypeId: 'app' }, new Map(rows.map((r) => [r, 'app'])), new Map(columns.map((c) => [c, 'app'])))('1', '2');
+    expect(cellOf(['1', '2'], ['1', '2'])).toEqual({ rowId: '1', columnId: '2', from: 'row' });
+    expect(cellOf(['2'], ['1'])).toBeNull();
+  });
+  it('shows every relationship when none of those chosen are left', () => {
+    const options = matrixOptions(types, [rel('a', 'app', 'cap'), rel('s', 'saas', 'cap')], { rowTypeId: 'app', columnTypeId: 'cap' });
+    expect(shownMatrixOptions(options, ['s']).map((o) => o.type.id)).toEqual(['s']);
+    expect(shownMatrixOptions(options, ['gone'])).toHaveLength(2);
   });
 });

@@ -1049,13 +1049,70 @@ describe('diagrams: show related, drill-down and other views', () => {
     expect(m.rows.items.map((x: any) => x.name)).toEqual(['App A', 'App B']);
     expect(m.columns.items.map((x: any) => x.name)).toEqual(['Cap']);
     expect(m.options).toEqual([{ relationshipTypeId: s.realises, label: 'realises', from: 'row' }]);
-    expect(m.cells).toEqual([{ relationshipId: rel, relationshipTypeId: s.realises, rowId: a.id, columnId: c.id }]);
+    expect(m.cells).toEqual([{ relationshipId: rel, relationshipTypeId: s.realises, rowId: a.id, columnId: c.id, from: 'row' }]);
     expect(ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/matrix?rowQ=App%20B`)).cells).toEqual([]);
     void b;
     const flipped = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'F', diagramTypeId: s.matrix, matrix: { rowTypeId: s.capability, columnTypeId: s.application } }), 201);
     const f = ok(await s.viewer.get(`${s.W}/diagrams/${flipped.id}/matrix`));
     expect(f.options[0]).toMatchObject({ label: 'is realised by', from: 'column' });
-    expect(f.cells[0]).toMatchObject({ rowId: c.id, columnId: a.id });
+    expect(f.cells[0]).toMatchObject({ rowId: c.id, columnId: a.id, from: 'column' });
+  });
+
+  it('3.14: a matrix shows relationships defined on a subtype of an axis', async () => {
+    const s = await setup('ms-');
+    const hosts = ok(await s.admin.post(`${s.M}/relationship-types`, { name: 'delivers', inverseName: 'is delivered by', sourceTypeId: s.saas, targetTypeId: s.capability }), 201).id;
+    const d = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'M', diagramTypeId: s.matrix, matrix: { rowTypeId: s.application, columnTypeId: s.capability } }), 201);
+    const a = await s.object(s.saas, 'Cloud');
+    const c = await s.object(s.capability, 'Cap');
+    const rel = await s.relate(hosts, a.id, c.id);
+    const m = ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/matrix`));
+    expect(m.options.map((o: any) => o.label)).toEqual(['delivers', 'realises']);
+    expect(m.cells).toEqual([{ relationshipId: rel, relationshipTypeId: hosts, rowId: a.id, columnId: c.id, from: 'row' }]);
+  });
+
+  it('3.14: with one type on both axes, a relationship keeps its cell whatever the filters hide', async () => {
+    const s = await setup('mo-');
+    const d = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'M', diagramTypeId: s.matrix, matrix: { rowTypeId: s.capability, columnTypeId: s.capability } }), 201);
+    const wide = await s.object(s.capability, 'Wide');
+    const narrow = await s.object(s.capability, 'Narrow');
+    const rel = await s.relate(s.broader, wide.id, narrow.id);
+    const cell = { relationshipId: rel, relationshipTypeId: s.broader, rowId: wide.id, columnId: narrow.id, from: 'row' };
+    expect(ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/matrix`)).cells).toEqual([cell]);
+    expect(ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/matrix?rowQ=Wide&columnQ=Narrow`)).cells).toEqual([cell]);
+    // Only the mirrored cell is on show, which would read as Narrow being broader than Wide.
+    expect(ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/matrix?rowQ=Narrow&columnQ=Wide`)).cells).toEqual([]);
+  });
+
+  it('3.14: the axes, relationships and filters of a matrix can change, within its diagram type', async () => {
+    const s = await setup('me-');
+    const supports = ok(await s.admin.post(`${s.M}/relationship-types`, { name: 'supports', inverseName: 'is supported by', sourceTypeId: s.application, targetTypeId: s.capability }), 201).id;
+    const axes = { rowTypeId: s.application, columnTypeId: s.capability };
+    const refused = await s.architect.post(`${s.W}/diagrams`, { name: 'M', diagramTypeId: s.matrix, matrix: { ...axes, relationshipTypeIds: [s.runsOn] } });
+    expect(refused.status).toBe(422);
+    const d = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'M', diagramTypeId: s.matrix, matrix: { ...axes, relationshipTypeIds: [supports] } }), 201);
+    const a = await s.object(s.application, 'App');
+    const c = await s.object(s.capability, 'Cap');
+    await s.relate(s.realises, a.id, c.id);
+    const read = async () => ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/matrix`));
+    const change = (matrix: object) => s.architect.post(`${s.W}/diagrams/${d.id}/ops`, { ops: [{ op: 'update_settings', settings: { matrix } }] });
+    expect(await read()).toMatchObject({ options: [{ relationshipTypeId: supports }], cells: [] });
+
+    const changed = ok(await change({ ...axes, relationshipTypeIds: [s.realises] }));
+    expect((await read()).cells).toHaveLength(1);
+    expect(changed.inverse[0].settings.matrix.relationshipTypeIds).toEqual([supports]);
+
+    const swapped = { rowTypeId: s.capability, columnTypeId: s.application, relationshipTypeIds: [], rowQ: 'Ca', columnQ: '' };
+    ok(await change(swapped));
+    expect((await read()).cells[0]).toMatchObject({ rowId: c.id, columnId: a.id });
+    expect(ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/info`)).settings.matrix).toEqual(swapped);
+
+    expect((await change({ ...axes, rowTypeId: s.site })).status).toBe(422);
+    expect((await change({ ...axes, relationshipTypeIds: [s.broader] })).status).toBe(422);
+    // A chosen relationship that is later deleted is passed over, and does not stop the filters being saved.
+    ok(await change({ ...axes, relationshipTypeIds: [supports] }));
+    expect((await s.admin.del(`${s.M}/relationship-types/${supports}`)).status).toBe(204);
+    expect((await read()).options.map((o: any) => o.label)).toEqual(['realises']);
+    ok(await change({ ...axes, relationshipTypeIds: [supports], rowQ: 'App' }));
   });
 
   it('3.15: a catalogue diagram keeps its type and columns, and is listed like any diagram', async () => {

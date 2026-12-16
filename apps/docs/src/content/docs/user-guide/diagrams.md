@@ -20,6 +20,22 @@ You can also give a diagram a **Subject**, the object it is about. The palette t
 
 From the list, you can pin, duplicate, move to a domain, or delete a diagram. Deleting one leaves its objects and relationships in the model.
 
+## Use a matrix
+
+A matrix diagram needs a diagram type whose view is **Matrix**, which an Administrator adds to the metamodel. When you create one, choose the type for its **Rows** and the type for its **Columns**. Each axis lists the objects of its type and its subtypes, by name.
+
+A dot marks two objects that are related. Hover over it to see how.
+
+- Select an empty cell to relate the two objects. If several relationships fit, you choose one. A cell you can't select has no relationship that fits its two objects.
+- Select a dot to see its relationships, add another, or delete one from the model.
+- When both axes have the same type, each relationship shows once, read from the row to the column.
+
+**Choose what it shows.** **Axes and relationships** changes the rows, the columns and which relationships count. It starts with **All relationships between them**, which includes any the metamodel gains later. Untick that to pick particular ones. Changing an axis goes back to all relationships and clears that axis's filter.
+
+**Save its filters.** Typing in a filter box narrows the rows or columns by name, for you only. **Save filters** keeps the filters with the diagram, so everyone opens it that way. **Reset filters** goes back to the saved ones.
+
+You need to be able to edit diagrams to change the axes and relationships or save filters. While the model is read-only you can still do both, but you can't change relationships from the cells.
+
 ## Draw a hierarchy diagram
 
 If a relationship type joins an object type to itself, such as Application **is parent of** Application, Flow can draw the hierarchy for you as cards inside cards.

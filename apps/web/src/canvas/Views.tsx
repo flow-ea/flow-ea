@@ -1,10 +1,11 @@
-import { usesLeanix, type DiagramSettings, type Metamodel } from '@flow-ea/shared';
+import { matrixOptionFits, relationshipTypeOf, usesLeanix, type DiagramSettings, type MatrixSettings, type Metamodel } from '@flow-ea/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Settings2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Modal } from '../components/Modal';
+import { MatrixFields, matrixChoiceReady, matrixRelationships, type MatrixChoice } from '../components/MatrixFields';
 import { ErrorMessage, useAction } from '../components/ui';
 import { AttributeValue, PAGE_SIZE } from '../pages/ObjectsPage';
 import { useSession, type ModelObject } from '../session';
@@ -40,56 +41,112 @@ function ViewFrame({ info, typeName, children, onImage }: { info: DiagramInfo; t
   );
 }
 
+interface MatrixObject { id: string; name: string; objectTypeId: string }
 interface MatrixData {
-  rows: { items: { id: string; name: string }[]; total: number };
-  columns: { items: { id: string; name: string }[]; total: number };
+  rows: { items: MatrixObject[]; total: number };
+  columns: { items: MatrixObject[]; total: number };
   /** A derived option comes through a connector type (2.18): it can be read here, and is made by drawing. */
   options: { relationshipTypeId: string; label: string; from: 'row' | 'column'; derived?: boolean }[];
-  cells: { relationshipId: string; relationshipTypeId: string; rowId: string; columnId: string; viaObjectId?: string; viaName?: string }[];
+  cells: { relationshipId: string; relationshipTypeId: string; rowId: string; columnId: string; from: 'row' | 'column'; viaObjectId?: string; viaName?: string }[];
 }
 const LIMIT = 40;
 
+/** Changes the axes of a matrix and the relationships it shows (3.14). */
+function MatrixSettingsDialog({ info, metamodel, view, onSave, onClose }: {
+  info: DiagramInfo; metamodel: Metamodel; view: MatrixSettings; onSave: (next: MatrixSettings) => Promise<void>; onClose: () => void;
+}) {
+  const a = useAction();
+  const [value, setValue] = useState<MatrixChoice>(() => {
+    // Types chosen earlier that no longer join the axes are dropped here, as the grid passes them over.
+    const joining = matrixRelationships(metamodel, view).map((r) => r.id);
+    const chosen = view.relationshipTypeIds.filter((id) => joining.includes(id));
+    return { rowTypeId: view.rowTypeId, columnTypeId: view.columnTypeId, relationshipTypeIds: chosen.length ? chosen : null };
+  });
+  return (
+    <Modal title={tr('Axes and relationships')} onClose={onClose}>
+      <form noValidate onSubmit={(e) => {
+        e.preventDefault();
+        // A name filter was typed for the type its axis had, so it goes when that changes.
+        void a.run(() => onSave({
+          rowTypeId: value.rowTypeId, columnTypeId: value.columnTypeId, relationshipTypeIds: value.relationshipTypeIds ?? [],
+          rowQ: value.rowTypeId === view.rowTypeId ? view.rowQ : '', columnQ: value.columnTypeId === view.columnTypeId ? view.columnQ : '',
+        })).then((done) => { if (done) onClose(); });
+      }}>
+        <MatrixFields metamodel={metamodel} diagramTypeId={info.diagramTypeId} value={value} onChange={setValue} />
+        <ErrorMessage error={a.error} />
+        <div className="row">
+          <button className="primary" disabled={a.busy || !matrixChoiceReady(value)}>{tr('Save')}</button>
+          <button type="button" onClick={onClose}>{tr('Cancel')}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 /** One type on each axis, relationships in the cells, created or removed from the cell (3.14). */
 export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: Metamodel }) {
-  const { W, org , canWrite: canWriteHere } = useSession();
+  // Its axes and filters are the diagram's own, so a read-only model still lets them change (15.19).
+  const { W, canWrite: canEdit, canDraw } = useSession();
   const { theme } = useTheme();
-  const canEdit = canWriteHere;
-  const [rowQ, setRowQ] = useState('');
-  const [columnQ, setColumnQ] = useState('');
+  const view = info.settings.matrix!;
+  const [rowQ, setRowQ] = useState(view.rowQ);
+  const [columnQ, setColumnQ] = useState(view.columnQ);
+  const [choosing, setChoosing] = useState(false);
   const [rowOffset, setRowOffset] = useState(0);
   const [columnOffset, setColumnOffset] = useState(0);
-  const [cell, setCell] = useState<{ row: { id: string; name: string }; column: { id: string; name: string } } | null>(null);
+  const [cell, setCell] = useState<{ row: MatrixObject; column: MatrixObject } | null>(null);
   const a = useAction();
   const qc = useQueryClient();
   const table = useRef<HTMLDivElement>(null);
   const params = new URLSearchParams({ limit: String(LIMIT), rowOffset: String(rowOffset), columnOffset: String(columnOffset), ...(rowQ ? { rowQ } : {}), ...(columnQ ? { columnQ } : {}) });
   const m = useQuery({ queryKey: ['matrix', W, info.id, params.toString()], queryFn: () => api.get<MatrixData>(`${W}/diagrams/${info.id}/matrix?${params}`), placeholderData: (p) => p });
-  const view = info.settings.matrix!;
   const typeName = (id: string) => metamodel.objectTypes.find((t) => t.id === id)?.pluralName ?? '';
   const data = m.data;
   const at = (rowId: string, columnId: string) => data?.cells.filter((c) => c.rowId === rowId && c.columnId === columnId) ?? [];
-  const label = (id: string) => data?.options.find((o) => o.relationshipTypeId === id)?.label ?? metamodel.relationshipTypes.find((r) => r.id === id)?.name ?? '';
+  const label = (c: { relationshipTypeId: string; from: 'row' | 'column' }) => data?.options.find((o) => o.relationshipTypeId === c.relationshipTypeId && o.from === c.from)?.label ?? '';
+  const save = async (next: MatrixSettings) => { await api.post(`${W}/diagrams/${info.id}/ops`, { ops: [{ op: 'update_settings', settings: { matrix: next } }] }, { route: 'canvas' }); };
+  const showFilters = (f: { rowQ: string; columnQ: string }) => { setRowQ(f.rowQ); setColumnQ(f.columnQ); setRowOffset(0); setColumnOffset(0); };
+  const filtersChanged = rowQ !== view.rowQ || columnQ !== view.columnQ;
   const refresh = () => qc.invalidateQueries({ queryKey: ['matrix', W, info.id] });
   const create = (rowId: string, columnId: string, o: MatrixData['options'][number]) => a.run(async () => {
     await api.post(`${W}/relationships`, { relationshipTypeId: o.relationshipTypeId, sourceId: o.from === 'row' ? rowId : columnId, targetId: o.from === 'row' ? columnId : rowId, attributes: {} }, { route: 'canvas' });
     await refresh();
   });
-  const creatable = (data?.options ?? []).filter((o) => !o.derived);
-  const clickCell = (row: { id: string; name: string }, column: { id: string; name: string }) => {
+  const options = data?.options;
+  // What can be made depends on the two objects' own types, since a relationship defined on a subtype fits only some cells.
+  const creatableAt = useMemo(() => {
+    const known = new Map<string, MatrixData['options']>();
+    return (row: MatrixObject, column: MatrixObject) => {
+      if (row.id === column.id) return [];
+      const key = `${row.objectTypeId} ${column.objectTypeId}`;
+      if (!known.has(key)) {
+        known.set(key, (options ?? []).filter((o) => {
+          const type = relationshipTypeOf(metamodel, o.relationshipTypeId);
+          return !o.derived && type && matrixOptionFits(metamodel.objectTypes, view, { type, from: o.from }, row.objectTypeId, column.objectTypeId);
+        }));
+      }
+      return known.get(key)!;
+    };
+  }, [options, metamodel, view]);
+  const clickCell = (row: MatrixObject, column: MatrixObject) => {
     const existing = at(row.id, column.id);
+    const creatable = creatableAt(row, column);
     if (existing.length === 0 && creatable.length === 1) void create(row.id, column.id, creatable[0]!);
     else setCell({ row, column });
   };
   const open = cell && data ? { ...cell, existing: at(cell.row.id, cell.column.id) } : null;
-  const free = open ? creatable.filter((o) => !open.existing.some((e) => e.relationshipTypeId === o.relationshipTypeId)) : [];
+  const free = open ? creatableAt(open.row, open.column).filter((o) => !open.existing.some((e) => e.relationshipTypeId === o.relationshipTypeId && e.from === o.from)) : [];
   return (
     <ViewFrame
       info={info} typeName={tr('Matrix of {{rows}} and {{columns}}', { rows: typeName(view.rowTypeId), columns: typeName(view.columnTypeId) })}
       onImage={(format, t) => exportElementImage(table.current!, format, t, theme, info.name)}
     >
       <div className="row filters">
-        <label><span className="sr-only">{tr('Filter rows')}</span><input type="search" placeholder={tr('Filter {{name}}', { name: typeName(view.rowTypeId) })} value={rowQ} onChange={(e) => { setRowQ(e.target.value); setRowOffset(0); }} /></label>
-        <label><span className="sr-only">{tr('Filter columns')}</span><input type="search" placeholder={tr('Filter {{name}}', { name: typeName(view.columnTypeId) })} value={columnQ} onChange={(e) => { setColumnQ(e.target.value); setColumnOffset(0); }} /></label>
+        <label><span className="sr-only">{tr('Filter rows')}</span><input type="search" maxLength={200} placeholder={tr('Filter {{name}}', { name: typeName(view.rowTypeId) })} value={rowQ} onChange={(e) => { setRowQ(e.target.value); setRowOffset(0); }} /></label>
+        <label><span className="sr-only">{tr('Filter columns')}</span><input type="search" maxLength={200} placeholder={tr('Filter {{name}}', { name: typeName(view.columnTypeId) })} value={columnQ} onChange={(e) => { setColumnQ(e.target.value); setColumnOffset(0); }} /></label>
+        {filtersChanged && canDraw && <button disabled={a.busy} onClick={() => void a.run(() => save({ ...view, rowQ, columnQ }))}>{tr('Save filters')}</button>}
+        {filtersChanged && <button onClick={() => showFilters(view)}>{tr('Reset filters')}</button>}
+        {canDraw && <button onClick={() => setChoosing(true)}><Settings2 size={14} aria-hidden /> {tr('Axes and relationships')}</button>}
         {data && (
           <span className="muted" role="status">
             {tr('{{rows, number}} rows and {{columns, number}} columns.', { rows: data.rows.total, columns: data.columns.total })} {canEdit && (data.options.length ? tr('Select a cell to connect or disconnect the two.') : tr('This diagram type allows no relationship between them.'))}
@@ -112,11 +169,11 @@ export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: 
                   <th scope="row"><ObjectLink id={r.id}>{r.name}</ObjectLink></th>
                   {data.columns.items.map((c) => {
                     const here = at(r.id, c.id);
-                    const text = here.map((x) => label(x.relationshipTypeId)).join(', ');
+                    const text = here.map(label).join(', ');
                     const name = tr('{{row}} and {{column}}: {{relationships}}', { row: r.name, column: c.name, relationships: text || tr('not related') });
                     return (
                       <td key={c.id} className={here.length ? 'filled' : ''}>
-                        {(canEdit && creatable.length > 0) || here.some((x) => x.viaObjectId)
+                        {(canEdit && (here.length > 0 || creatableAt(r, c).length > 0)) || here.some((x) => x.viaObjectId)
                           ? <button aria-label={name} title={name} onClick={() => clickCell(r, c)}>{here.length ? '●' : ''}</button>
                           : <span aria-label={name} title={name}>{here.length ? '●' : ''}</span>}
                       </td>
@@ -136,15 +193,25 @@ export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: 
           <button disabled={columnOffset + LIMIT >= data.columns.total} onClick={() => setColumnOffset(columnOffset + LIMIT)}>{tr('Next columns')}</button>
         </div>
       )}
+      {choosing && (
+        <MatrixSettingsDialog
+          info={info} metamodel={metamodel} view={view} onClose={() => setChoosing(false)}
+          onSave={async (next) => {
+            await save(next);
+            // Filters typed but not saved stay, unless their axis now lists another type.
+            showFilters({ rowQ: next.rowTypeId === view.rowTypeId ? rowQ : '', columnQ: next.columnTypeId === view.columnTypeId ? columnQ : '' });
+          }}
+        />
+      )}
       {open && (
         <Modal title={`${open.row.name} and ${open.column.name}`} onClose={() => setCell(null)}>
           {open.existing.map((e) => e.viaObjectId ? (
             <div className="row" key={e.relationshipId}>
-              <span><span className="badge">{tr('Derived')}</span> <Trans i18nKey="{{relationship}} through <a>{{name}}</a>" values={{ relationship: label(e.relationshipTypeId), name: e.viaName }} components={{ a: <ObjectLink id={e.viaObjectId}>{e.viaName}</ObjectLink> }} /></span>
+              <span><span className="badge">{tr('Derived')}</span> <Trans i18nKey="{{relationship}} through <a>{{name}}</a>" values={{ relationship: label(e), name: e.viaName }} components={{ a: <ObjectLink id={e.viaObjectId}>{e.viaName}</ObjectLink> }} /></span>
             </div>
           ) : (
             <div className="row" key={e.relationshipId}>
-              <span>{label(e.relationshipTypeId)}</span>
+              <span>{label(e)}</span>
               {canEdit && <button className="danger" onClick={() => void a.run(async () => { await api.del(`${W}/relationships/${e.relationshipId}`); await refresh(); setCell(null); })}>{tr('Delete from the model')}</button>}
             </div>
           ))}

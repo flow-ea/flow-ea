@@ -1038,6 +1038,59 @@ test('3.14: a matrix shows relationships, and they are made and removed from the
   await page.context().close();
 });
 
+test('3.14: the axes, relationships and filters of a matrix change after it is made', async ({ browser }) => {
+  const tag = `Mc${Date.now()}`;
+  const dt = (await s.admin.post(`${s.M}/diagram-types`, { name: `${tag} grid`, renderer: 'matrix', objectTypeIds: [s.types.application, extra.capability] })).id;
+  const provides = (await s.admin.post(`${s.M}/relationship-types`, { name: `${tag} provides`, inverseName: `${tag} is provided by`, sourceTypeId: extra.saas, targetTypeId: extra.capability })).id;
+  const plain = await object(s.types.application, `${tag} App`);
+  const cloud = await object(extra.saas, `${tag} Cloud`);
+  const cap = await object(extra.capability, `${tag} Cap`);
+  await relate(rels.realises, plain, cap);
+  await relate(provides, cloud, cap);
+  const id = (await s.architect.post(`${s.W}/diagrams`, { name: `${tag} Map`, diagramTypeId: dt, matrix: { rowTypeId: s.types.application, columnTypeId: extra.capability } })).id;
+  const page = await signIn(browser, 'architect', s);
+  await page.goto(`${WEB}/diagrams/${id}`);
+  const cell = (row: string, column: string) => page.locator('table.matrix').getByLabel(new RegExp(`^${row} and ${column}:`));
+
+  // Filters are this person's own until saved, and then open with the diagram.
+  await page.getByLabel('Filter rows').fill(tag);
+  await page.getByLabel('Filter columns').fill(tag);
+  await expect(page.getByRole('button', { name: 'Reset filters' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save filters' }).click();
+  await expect(page.getByRole('button', { name: 'Save filters' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel('Filter rows')).toHaveValue(tag);
+
+  // A relationship defined on the subtype shows.
+  await expect(cell(`${tag} Cloud`, `${tag} Cap`)).toHaveText('●');
+  await expect(cell(`${tag} App`, `${tag} Cap`)).toHaveText('●');
+
+  // Showing only that one leaves nothing to make in the plain application's cell.
+  await page.getByRole('button', { name: 'Axes and relationships' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('All relationships between them').uncheck();
+  await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await dialog.getByLabel(`SaaS ${tag} provides Capability`).check();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(cell(`${tag} App`, `${tag} Cap`)).toHaveText('');
+  await expect(page.getByRole('button', { name: new RegExp(`^${tag} App and`) })).toHaveCount(0);
+  await expect(cell(`${tag} Cloud`, `${tag} Cap`)).toHaveText('●');
+
+  // Other axes bring back every relationship and clear the filters typed for the old ones.
+  await page.getByRole('button', { name: 'Axes and relationships' }).click();
+  await dialog.getByLabel('Rows').selectOption({ label: 'Capabilitys' });
+  await dialog.getByLabel('Columns').selectOption({ label: 'Applications' });
+  await expect(dialog.getByLabel('All relationships between them')).toBeChecked();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel('Filter rows')).toHaveValue('');
+  await page.getByLabel('Filter rows').fill(tag);
+  await page.getByLabel('Filter columns').fill(tag);
+  await expect(cell(`${tag} Cap`, `${tag} App`)).toHaveText('●');
+  await page.context().close();
+});
+
 test('3.15: a catalogue diagram is a sortable table that keeps its columns', async ({ browser }) => {
   const tag = `Cd${Date.now()}`;
   const dt = (await s.admin.post(`${s.M}/diagram-types`, { name: `${tag} list`, renderer: 'catalogue', objectTypeIds: [s.types.technology] })).id;
