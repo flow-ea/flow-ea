@@ -1,0 +1,22 @@
+---
+// The messages of asyncapi.json whose name starts with `of`, or that a live socket operation lists (18.13).
+import { messagesNamed, messagesOf } from '../asyncapi';
+import Schema from './Schema.astro';
+
+interface Props { of?: string; operation?: string }
+const { of, operation } = Astro.props;
+const messages = operation ? messagesOf(operation) : messagesNamed(of!);
+if (messages.length === 0) throw new Error(`asyncapi.json has no messages for ${operation ?? of}`);
+// An event's envelope is described once on the page, so only its item is shown.
+const shown = (payload: any) => (operation ? payload : payload.properties.item);
+---
+
+{messages.map((m) => (
+  <div class="message">
+    <p><strong><code>{m.name}</code></strong> {m.summary.split('`').map((s: string, i: number) => (i % 2 ? <code>{s}</code> : s))}</p>
+    <details>
+      <summary>{operation ? 'Message' : <>What <code>item</code> holds</>}</summary>
+      <Schema schema={shown(m.payload)} />
+    </details>
+  </div>
+))}

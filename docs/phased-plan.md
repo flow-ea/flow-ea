@@ -12,6 +12,7 @@ This plan sequences `docs/requirements.md` against the components in `docs/archi
 | 3 | Done, with the gaps in its notes | N10 still needs a usability test with real people. Parts of 2.11, 4.2, 4.8, 8.7, 3.11 and 12.1 extend as tags, owners, scenarios and conformance rules arrive. Connectors (1.20, 1.21, 2.18, 3.24 to 3.27) still need trying with real people. 18.11 (change, archive and deletion events) has defaults to confirm |
 | 5a | Built, with the gaps in its notes | Trying with real people on the server stack, behind Nginx Proxy Manager. Matrix and catalogue views do not update live |
 | 7a | Built, with the gaps in its notes | Measuring marking Live and promotion at N3 scale (part of the exit). TD1 and TD2 were not closed first |
+| 6 | Partly done: the API and events are documented (13.9, 18.13, N14, N21) | API keys and quotas (13.1), and the MCP server (13.3, 13.4). 13.2 works through the documented API with a Keycloak client's token, and waits for keys |
 | Next: Root type | Built, with the gaps in its notes | Trying with real people. The defaults listed under the phase are still to confirm |
 | Next: Subject diagrams | Built, with the gaps in its notes | Trying with real people. Imports that clear or change a parent keep the old containment relationship. The defaults listed under the phase are still to confirm |
 | Next: Joining | Stages 1 and 3 built, with the gaps in their notes | Stage 2. Trying stage 3 with a real Entra ID. Trying stage 1 on the server, whose Keycloak needs the `flow-ea-admin` client added by hand. The defaults listed under the phase are still to confirm |
@@ -309,15 +310,25 @@ Decided with the product owner on 2026-11-06:
 
 ## Phase 6: API and MCP
 
-**Stories:** 13.1, 13.2, 13.3, 13.4, N14
+**Stories:** 13.1, 13.2, 13.3, 13.4, 13.9, 18.13, N14, N21
 
 **Scope**
-- A documented REST API with API keys, stored hashed and managed by the application rather than Keycloak, and quotas.
+- A documented REST API (done, see the notes below) with API keys, stored hashed and managed by the application rather than Keycloak, and quotas.
 - MCP server with Keycloak OAuth and optional writes.
 
 Webhooks, source-of-record sync, the model query builder and summary exports (4.7, 12.5, 13.5 to 13.8, 18.10) moved to the Later phase for integrations on 2026-11-06, to keep this phase small.
 
 **Exit:** an external client reproduces a UI workflow through the API with the same validation. An AI client signs in by OAuth and answers a question about the model, and can write only when an Administrator has enabled writes.
+
+**Notes: interface documentation, built 2026-12-16 ahead of the rest of the phase**
+
+- `apps/api/spec/` describes every route, event and live message with zod schemas. Requests use the very schemas the handlers check (`src/requests.ts` and `packages/shared`), and roles come from `ACCESS`. `npm run spec -w @flow-ea/api` writes `openapi.json` (OpenAPI 3.1) and `asyncapi.json` (AsyncAPI 3.0) into the documentation site.
+- The documentation site has Integrations pages on using the API, signing in from a program and receiving events, and a reference for both. `starlight-openapi` renders the API's, and components of our own render the events from `asyncapi.json`.
+- It is kept true by tests rather than by discipline. Every API test checks each answer, accepted request and event it causes against the description (`test/conformance.ts`). `test/interface.test.ts` fails on a route or event not described, a role that differs, an error code not listed, a schema declared inside a handler, or published files that are out of date, and it runs the guide's own steps.
+- There are no API keys yet, so a program signs in as a Keycloak client with a service account, added as a member by its email address. Keys (13.1) replace this in the guide when they come.
+- The API has no version of its own. Whether to promise compatibility, and how, is worth deciding with 13.1.
+- The reference covers operations only the web app needs, such as those for the canvas, and the agent worker's own, which are marked. The reference is in English only, as are the Integrations pages for now.
+- Writing it showed that changing a metamodel type answers and emits raw database rows (TD19).
 
 ## Phase 7: Change management
 
@@ -902,6 +913,7 @@ These are gaps and conflicts found while reviewing the requirements. They should
 | Which LeanIX v4 relationship types carry containment? | Decided 2026-11-28: only each fact sheet type's "is parent of" (1.15). The rest have it off, since nesting an application in a capability, say, is not what LeanIX means by supports. Metamodels the template already made keep what they have | Done |
 | How do people join, and is SSO part of it? | Decided 2026-11-23, changed 2026-11-24: by invitation and through the company's SSO together. The provider decides who may sign in through it, and an Administrator names company domains that must use it | Next: Joining builds adding with a one-time password first, then email invitations, then SSO over OpenID Connect. On 2026-11-24 SAML (15.1) was taken out of it and stays in phase 8 |
 | Where does the documentation for users and those running Flow live? | Decided 2026-12-14: an Astro Starlight site in `apps/docs`, built into the web image and served publicly at `/docs` (16.6), one page per topic, in English with French and Polish beside it. Developer documents (requirements, this plan, architecture, technical debt) stay in `docs/` as Markdown | The user manual, operations guide and metamodel format moved out of `docs/`. A story is not done until those pages describe it (the rule at the top of the requirements, and N20), including upgrade notes for existing installations, and the app's Help opens the page about the screen (`help.ts`, checked by `help.test.ts`). The colours come from `TOKENS` in `packages/shared`, shared with the app |
+| How are the API and events documented? | Decided 2026-12-16: OpenAPI and AsyncAPI documents generated from the API's own zod schemas, published in the documentation site beside written guides (13.9, 18.13). Generated rather than written by hand so that they cannot drift, and checked by every API test (N21) | Any change to an interface changes `apps/api/spec/` in the same piece of work, or the tests fail. Keys, quotas and MCP stay open in phase 6 |
 
 **Still needed**
 

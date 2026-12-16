@@ -14,6 +14,7 @@
     "@astrojs/starlight": "^0.43.3",
     "@flow-ea/shared": "*",
     "astro": "^7.5.1",
-    "starlight-links-validator": "^0.27.2"
+    "starlight-links-validator": "^0.27.2",
+    "starlight-openapi": "^0.27.2"
   }
 }

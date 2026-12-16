@@ -10,6 +10,8 @@ Keycloak decides who can sign in. Flow decides what they can do, with the roles 
 
 **To add someone:** an Administrator opens the **Members** tab in **Settings**, enters their email address, first and last names and one or more roles (Administrator, Architect, Viewer, Billing and Governance), and chooses **Add member**. Flow shows a one-time password once. Give it to them yourself, in a way only they will see. They sign in with their email address and it, and Keycloak makes them choose their own password straight away. Someone who has signed in before is added with no password. **New one-time password** replaces a lost or unused one. To change what an existing member may do, tick or untick the roles beside their name. Nobody holds Governance until an Administrator ticks it, Administrators included.
 
+**To let a program in:** give it an account of its own, as under [Signing in from a program](/docs/integrations/authentication/), then add it here with the roles it needs.
+
 **To remove someone:** **Remove** beside their name. They lose access at once, their Keycloak account is disabled and its sessions end. What they made stays. Adding them again enables the account, with their own password.
 
 **The `flow-ea-admin` client** is a Keycloak service account holding only `view-users` and `manage-users` in the `flow-ea` realm. The API signs in as it with `KEYCLOAK_ADMIN_CLIENT_SECRET`, at the Keycloak address and realm in `OIDC_JWKS_URL` unless `KEYCLOAK_INTERNAL_URL` or `KEYCLOAK_REALM` say otherwise. Without the secret, the API starts and logs a warning, Administrators can add only people who have already signed in, and removing someone leaves their account enabled.

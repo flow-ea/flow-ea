@@ -26,6 +26,7 @@ Each item has a severity (how bad it is when it bites), a likelihood (how soon i
 | TD16 | `applyOps` runs a query per check | API | Low | Medium | M |
 | TD17 | Connector types reuse an id across kinds | Model | Medium | Low | M |
 | TD18 | Rules held only by convention | API | Medium | Medium | S |
+| TD19 | Changing a metamodel type answers raw database rows | API | Medium | Low | S |
 
 ## Items
 
@@ -189,3 +190,11 @@ Each item has a severity (how bad it is when it bites), a likelihood (how soon i
 Only one similar rule is tested: that a reset empties every table with an `org_id`.
 
 **Proposal:** Add catalogue tests like the reset one. For example, every table in schema `app` with an `org_id` has row-level security turned on and a `_tenant` policy.
+
+### TD19. Changing a metamodel type answers raw database rows
+
+**Where:** `updateObjectType`, `updateRelationshipType` and `updateDiagramType` in `apps/api/src/repo/metamodel.ts`.
+
+**Problem:** They answer, and record in the `.updated` and `.deleted` events, the row as Postgres holds it: `plural_name` and `org_id`, where creating a type or reading the metamodel gives `pluralName`. A change to a column then changes the API and the events. The interface documentation (13.9, 18.13) describes it as it is.
+
+**Proposal:** Map the rows as `getMetamodel` does. It breaks any program reading the old names, so do it before API keys (13.1) make the API something others build on, with a note on the Upgrade page.

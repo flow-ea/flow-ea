@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { ACCESS, emailDomain, hasAccess, isAdministrator, memberRoles, mustUseCompanySignIn, ssoSettingsInput, announcementInput, catalogueTypeFilter, editingMarkInput, initiativeItemsInput, liveMarkInput, myPreferences, RESET_SIGN_IN_SECONDS, workspaceCopyInput, workspaceDeleteInput, workspaceRenameInput, shareLinkCreate, type ShareLanding, bulkObjectUpdate, bulkRelationshipUpdate, DIAGRAM_SORTS, diagramCreate, diagramQuery, excludedObjectTypes, diagramOpBatch, diagramSettings, diagramUpdate, attributeCreate, attributeInput, attributeUpdate, diagramTypeInput, metamodelDocument, objectLink, objectQuery, recentObjectsQuery, objectTypeInput, reachQuery, relationshipLabel, relationshipQuery, relationshipTypeCreate, relationshipTypeInput, rootItemInput, savedViewInput, statusInput, type AiModel, type ModelLibraryList, type Role } from '@flow-ea/shared';
+import { ACCESS, emailDomain, hasAccess, isAdministrator, mustUseCompanySignIn, ssoSettingsInput, announcementInput, catalogueTypeFilter, editingMarkInput, initiativeItemsInput, liveMarkInput, myPreferences, RESET_SIGN_IN_SECONDS, workspaceCopyInput, workspaceDeleteInput, workspaceRenameInput, shareLinkCreate, type ShareLanding, bulkObjectUpdate, bulkRelationshipUpdate, diagramCreate, diagramQuery, diagramOpBatch, diagramSettings, diagramUpdate, attributeCreate, attributeUpdate, diagramTypeInput, metamodelDocument, objectQuery, recentObjectsQuery, objectTypeInput, reachQuery, relationshipQuery, relationshipTypeCreate, relationshipTypeInput, rootItemInput, savedViewInput, statusInput, type AiModel, type ModelLibraryList, type Role } from '@flow-ea/shared';
 import websocket from '@fastify/websocket';
-import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyReply, type FastifyRequest, type RouteOptions } from 'fastify';
 import { parse as parseYaml, stringify as toYaml } from 'yaml';
-import { z, ZodError } from 'zod';
+import { ZodError } from 'zod';
 import type { Ctx, Route } from './context.js';
 import { recordChange } from './changes.js';
 import { LIVE_READ_ONLY, MODEL_READ_ONLY, withLiveWrites, withModelWrites, withRollback, withTx, type Db, type Tx } from './db.js';
@@ -28,6 +28,7 @@ import * as members from './repo/members.js';
 import * as sso from './repo/sso.js';
 import { AccountsError, oneTimePassword, type Accounts } from './accounts.js';
 import { registerLive } from './live.js';
+import * as requests from './requests.js';
 import { connectSource, type ConnectSource } from './agent/mcp.js';
 import type { AiAccess, AiEndpoint, CreateMessage } from './agent/ai.js';
 import { defaultCreateMessage, defaultListModels, registerReviewRoutes } from './reviewRoutes.js';
@@ -45,29 +46,8 @@ export interface Identity {
 }
 export type VerifyToken = (token: string) => Promise<Identity>;
 
-const uuid = z.string().uuid();
-const attrs = z.record(z.unknown()).default({});
-const links = z.array(objectLink).max(100);
-const objectCreate = z.object({
-  objectTypeId: uuid, name: z.string().trim().min(1, 'Enter a name').max(500), statusId: uuid.nullish(), attributes: attrs,
-  parentId: uuid.nullish(), containmentRelationshipTypeId: uuid.nullish(), domainId: uuid.nullish(), links: links.optional(),
-  relateTo: z.object({ objectId: uuid, relationshipTypeId: uuid }).strict().optional(),
-}).strict();
-const objectUpdate = z.object({
-  version: z.number().int(), name: z.string().trim().min(1, 'Enter a name').max(500).optional(), statusId: uuid.nullish(), attributes: z.record(z.unknown()).optional(),
-  parentId: uuid.nullable().optional(), domainId: uuid.nullable().optional(), links: links.optional(), containmentRelationshipTypeId: uuid.nullish(),
-}).strict();
-const domainName = z.object({ name: z.string().trim().min(1, 'Enter a name').max(200) }).strict();
 /** Kept under the longest string V8 can hold (about 512 MiB): turning a longer body into one ends the process. */
 const MAX_UPLOAD = 500 * 1024 * 1024;
-/** A connector object made by drawing a line (3.24), with its provider and consumer. */
-const connectorCreate = z.object({
-  objectTypeId: uuid, name: z.string().trim().min(1, 'Enter a name').max(500), statusId: uuid.nullish(), attributes: attrs, domainId: uuid.nullish(),
-  providerId: uuid, consumerId: uuid,
-}).strict();
-const relationshipCreate = z.object({ relationshipTypeId: uuid, sourceId: uuid, targetId: uuid, attributes: attrs }).strict();
-const relationshipUpdate = z.object({ version: z.number().int(), attributes: z.record(z.unknown()).optional(), label: relationshipLabel.optional() }).strict();
-const paging = { limit: z.coerce.number().int().min(1).max(500).default(100), offset: z.coerce.number().int().min(0).default(0) };
 
 /**
  * A route returns its body, and Fastify sends it once the handler's promise settles, which is after
@@ -101,9 +81,12 @@ export function buildApp(deps: {
   sso?: { alias: string; name: string } | null;
   /** Where ready-made metamodels are listed and read from (1.26). Without it, only files can be imported. */
   modelLibrary?: ModelLibrary | null;
+  /** Told of each route as it is registered, so that a test can tell whether each is documented (13.9). */
+  onRoute?: (route: RouteOptions & { websocket?: boolean }) => void;
 }) {
   const { pool, verifyToken } = deps;
   const app = Fastify({ logger: deps.logger ?? false, bodyLimit: 5 * 1024 * 1024 });
+  if (deps.onRoute) app.addHook('onRoute', deps.onRoute);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof AppError) {
@@ -232,7 +215,7 @@ export function buildApp(deps: {
     route?: Route,
   ): Promise<T> {
     const { identity, userId } = await authenticatePerson(req);
-    const orgId = uuid.safeParse((req.params as { org?: string }).org);
+    const orgId = requests.uuid.safeParse((req.params as { org?: string }).org);
     if (!orgId.success) throw notFound('Organisation');
     return withTx(pool, { orgId: orgId.data, userId }, async (tx) => {
       const { rows } = await tx.query('SELECT roles FROM app.org_members WHERE org_id = $1 AND user_id = $2', [orgId.data, userId]);
@@ -251,7 +234,7 @@ export function buildApp(deps: {
   const importersOnly = async (req: FastifyRequest) => { await inOrg(req, ACCESS.importWrite, async () => undefined); };
 
   const param = (req: FastifyRequest, name: string, what: string): string => {
-    const r = uuid.safeParse((req.params as Record<string, string>)[name]);
+    const r = requests.uuid.safeParse((req.params as Record<string, string>)[name]);
     if (!r.success) throw notFound(what);
     return r.data;
   };
@@ -297,7 +280,7 @@ export function buildApp(deps: {
   });
 
   app.post('/api/orgs', async (req, reply) => {
-    const body = z.object({ name: z.string().trim().min(1, 'Enter a name').max(200) }).strict().parse(req.body);
+    const body = requests.organisationInput.parse(req.body);
     const userId = await authenticate(req);
     const orgId = randomUUID();
     const org = await withTx(pool, { orgId, userId }, async (tx) => {
@@ -321,14 +304,14 @@ export function buildApp(deps: {
   }));
 
   app.patch('/api/orgs/:org', (req) => inOrg(req, ACCESS.orgAdmin, async (tx, ctx) => {
-    const body = z.object({ name: z.string().trim().min(1, 'Enter a name').max(200) }).strict().parse(req.body);
+    const body = requests.organisationInput.parse(req.body);
     const { rows } = await tx.query('UPDATE app.organisations SET name = $2 WHERE id = $1 RETURNING id, name', [ctx.orgId, body.name]);
     return rows[0];
   }));
 
   app.post('/api/orgs/:org/reset', (req, reply) => inOrg(req, ACCESS.orgAdmin, async (tx, ctx) => {
     await requireRecentSignIn(req);
-    const body = z.object({ confirmName: z.string().max(500) }).strict().parse(req.body);
+    const body = requests.resetInput.parse(req.body);
     await withModelWrites(tx, () => resetOrganisation(tx, ctx, body.confirmName));
     return noContent(reply);
   }));
@@ -351,12 +334,7 @@ export function buildApp(deps: {
   // Adds someone (15.11). Someone who has signed in before is added as they are. Anyone else gets an
   // account if they have none, and a one-time password, shown once and never stored.
   app.post('/api/orgs/:org/members', async (req, reply) => {
-    const body = z.object({
-      email: z.string().trim().toLowerCase().email('Enter an email address').max(254),
-      firstName: z.string().trim().max(100).optional(),
-      lastName: z.string().trim().max(100).optional(),
-      roles: memberRoles,
-    }).strict().parse(req.body);
+    const body = requests.memberCreate.parse(req.body);
     const { known, companyOnly } = await inOrg(req, ACCESS.orgAdmin, async (tx, ctx) => {
       const person = await members.personByEmail(tx, ctx.orgId, body.email);
       if (person?.member) throw conflict(`${body.email} is already a member`);
@@ -404,7 +382,7 @@ export function buildApp(deps: {
   }
 
   app.patch('/api/orgs/:org/members/:user', (req) => inOrg(req, ACCESS.orgAdmin, async (tx, ctx) => {
-    const body = z.object({ roles: memberRoles }).strict().parse(req.body);
+    const body = requests.memberUpdate.parse(req.body);
     return members.changeRoles(tx, ctx, param(req, 'user', 'Member'), body.roles);
   }));
 
@@ -461,7 +439,7 @@ export function buildApp(deps: {
   app.get('/api/orgs/:org/workspaces', (req) => inOrg(req, ACCESS.modelRead, (tx) => promotion.listWorkspaces(tx)));
 
   app.post('/api/orgs/:org/workspaces', (req, reply) => inOrg(req, ACCESS.orgAdmin, async (tx, ctx) => {
-    const body = z.object({ name: z.string().trim().min(1, 'Enter a name').max(200) }).strict().parse(req.body);
+    const body = requests.workspaceCreate.parse(req.body);
     const { rows } = await tx.query('INSERT INTO app.workspaces (org_id, name) VALUES ($1, $2) RETURNING id, name', [ctx.orgId, body.name]);
     return answerCreated(reply, rows[0]);
   }));
@@ -517,7 +495,7 @@ export function buildApp(deps: {
   }
   // The root type's items (1.24, 1.25).
   app.get(`${M}/attributes/merge-candidates`, (req) => inOrg(req, ACCESS.metamodelRead, (tx) =>
-    mm.mergeCandidates(tx, z.object({ name: z.string().trim().min(1).max(200) }).parse(req.query).name)));
+    mm.mergeCandidates(tx, requests.mergeCandidatesQuery.parse(req.query).name)));
   app.get(`${M}/object-types/:id/root-items/:itemId/impact`, (req) => inOrg(req, ACCESS.metamodelRead, (tx) =>
     mm.rootItemImpact(tx, param(req, 'id', 'Object type'), param(req, 'itemId', 'Root item'))));
   app.put(`${M}/object-types/:id/root-items/:itemId`, (req) => inOrg(req, write, (tx, ctx) =>
@@ -550,7 +528,7 @@ export function buildApp(deps: {
   }));
 
   app.get(`${M}/export`, (req, reply) => inOrg(req, ACCESS.metamodelRead, async (tx) => {
-    const { format } = z.object({ format: z.enum(['json', 'yaml']).default('json') }).parse(req.query);
+    const { format } = requests.metamodelExportQuery.parse(req.query);
     const doc = mm.toDocument(await mm.loadMetamodel(tx));
     return format === 'yaml'
       ? reply.type('application/yaml').send(toYaml(doc))
@@ -559,7 +537,7 @@ export function buildApp(deps: {
 
   /** A metamodel file, read as JSON or YAML and checked against the document schema (1.15, 1.16). */
   const metamodelFile = (body: unknown) => {
-    const file = z.object({ format: z.enum(['json', 'yaml']), content: z.string().min(1) }).strict().parse(body);
+    const file = requests.metamodelFileInput.parse(body);
     let raw: unknown;
     try {
       raw = file.format === 'yaml' ? parseYaml(file.content) : JSON.parse(file.content);
@@ -609,11 +587,11 @@ export function buildApp(deps: {
   const ws = (req: FastifyRequest) => param(req, 'ws', 'Workspace');
 
   app.get(`${W}/objects`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const f = z.object({ objectTypeId: uuid.optional(), q: z.string().max(200).optional(), includeAttributes: z.enum(['true', 'false']).transform((v) => v === 'true').optional(), ...paging }).parse(req.query);
+    const f = requests.objectListQuery.parse(req.query);
     return model.listObjects(tx, ws(req), f);
   }));
   app.post(`${W}/objects`, (req, reply) => inOrg(req, ACCESS.modelWrite, async (tx, ctx) =>
-    answerCreated(reply, await model.createObject(tx, ctx, ws(req), objectCreate.parse(req.body)))));
+    answerCreated(reply, await model.createObject(tx, ctx, ws(req), requests.objectCreate.parse(req.body)))));
   // Registered before :id, so these names are not read as object ids.
   app.post(`${W}/objects/query`, (req) => inOrg(req, ACCESS.modelRead, async (tx) =>
     explore.queryObjects(tx, await mm.loadMetamodel(tx), ws(req), objectQuery.parse(req.body))));
@@ -622,11 +600,11 @@ export function buildApp(deps: {
   app.post(`${W}/objects/bulk`, (req) => inOrg(req, ACCESS.modelWrite, (tx, ctx) =>
     model.bulkUpdateObjects(tx, ctx, ws(req), bulkObjectUpdate.parse(req.body))));
   app.get(`${W}/objects/duplicates`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const q = z.object({ objectTypeId: uuid, name: z.string().max(500), excludeId: uuid.optional() }).parse(req.query);
+    const q = requests.duplicatesQuery.parse(req.query);
     return model.findDuplicates(tx, ws(req), q.objectTypeId, q.name, q.excludeId);
   }));
   app.get(`${W}/objects/export.csv`, async (req, reply) => {
-    const q = z.object({ objectTypeId: uuid }).parse(req.query);
+    const q = requests.objectsCsvQuery.parse(req.query);
     const ctx = await inOrg(req, ACCESS.modelRead, async (tx, c) => { await model.assertWorkspace(tx, ws(req)); return c; });
     return sendFile(reply, 'text/csv; charset=utf-8', 'objects.csv', exportsRepo.exportObjectsCsv(pool, ctx, ws(req), q.objectTypeId));
   });
@@ -639,22 +617,20 @@ export function buildApp(deps: {
   app.get(`${W}/objects/:id/neighbours`, (req) => inOrg(req, ACCESS.modelRead, (tx) => explore.neighbours(tx, ws(req), param(req, 'id', 'Object'))));
   app.post(`${W}/objects/:id/reach`, (req) => inOrg(req, ACCESS.modelRead, (tx) => explore.reach(tx, ws(req), param(req, 'id', 'Object'), reachQuery.parse(req.body))));
   app.get(`${W}/objects/:id/domain-impact`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const q = z.object({ domainId: uuid.optional() }).parse(req.query);
+    const q = requests.domainImpactQuery.parse(req.query);
     return organise.domainMoveImpact(tx, ws(req), param(req, 'id', 'Object'), q.domainId ?? null);
   }));
   app.patch(`${W}/objects/:id`, (req) => inOrg(req, ACCESS.modelWrite, (tx, ctx) =>
-    model.updateObject(tx, ctx, ws(req), param(req, 'id', 'Object'), objectUpdate.parse(req.body))));
+    model.updateObject(tx, ctx, ws(req), param(req, 'id', 'Object'), requests.objectUpdate.parse(req.body))));
   // Drilling down opens the object's one diagram, or creates it (3.9, 3.33). Viewers may only open one.
   app.post(`${W}/objects/:id/drill`, (req) => inOrg(req, ACCESS.modelRead, (tx, ctx) =>
-    diagrams.drillInto(tx, ctx, ws(req), param(req, 'id', 'Object'), z.object({
-      fromDiagramId: uuid.optional(), diagramTypeId: uuid.optional(), ask: z.boolean().optional(), excludeObjectTypeIds: excludedObjectTypes.optional(),
-    }).strict().parse(req.body ?? {}))));
+    diagrams.drillInto(tx, ctx, ws(req), param(req, 'id', 'Object'), requests.drillInput.parse(req.body ?? {}))));
   // What a new subject diagram of a type would place round the object, by object type, to choose from before creating it (3.31).
   app.get(`${W}/objects/:id/subject-preview`, (req) => inOrg(req, ACCESS.modelRead, (tx) =>
-    diagrams.subjectPreview(tx, ws(req), param(req, 'id', 'Object'), z.object({ diagramTypeId: uuid }).parse(req.query).diagramTypeId)));
+    diagrams.subjectPreview(tx, ws(req), param(req, 'id', 'Object'), requests.subjectPreviewQuery.parse(req.query).diagramTypeId)));
   // Taking a child out of its parent, or out of a subject's boundary, archives the relationship that made it one (2.5, 3.35).
   app.post(`${W}/objects/:id/take-out`, (req) => inOrg(req, ACCESS.modelWrite, (tx, ctx) =>
-    model.takeOutOfParent(tx, ctx, ws(req), param(req, 'id', 'Object'), z.object({ parentId: uuid }).strict().parse(req.body).parentId)));
+    model.takeOutOfParent(tx, ctx, ws(req), param(req, 'id', 'Object'), requests.takeOutInput.parse(req.body).parentId)));
   app.get(`${W}/objects/:id/impact`, (req) => inOrg(req, ACCESS.modelRead, (tx) => model.objectImpact(tx, ws(req), param(req, 'id', 'Object'))));
   app.delete(`${W}/objects/:id`, (req, reply) => inOrg(req, ACCESS.modelWrite, async (tx, ctx) => {
     await model.deleteObject(tx, ctx, ws(req), param(req, 'id', 'Object'));
@@ -666,36 +642,36 @@ export function buildApp(deps: {
   }));
 
   app.post(`${W}/connectors`, (req, reply) => inOrg(req, ACCESS.modelWrite, async (tx, ctx) =>
-    answerCreated(reply, await model.createConnector(tx, ctx, ws(req), connectorCreate.parse(req.body)))));
+    answerCreated(reply, await model.createConnector(tx, ctx, ws(req), requests.connectorCreate.parse(req.body)))));
   app.get(`${W}/relationship-options`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const q = z.object({ sourceId: uuid, targetId: uuid }).parse(req.query);
+    const q = requests.endsQuery.parse(req.query);
     return model.relationshipOptions(tx, ws(req), q.sourceId, q.targetId);
   }));
   app.get(`${W}/relationships`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const f = z.object({ objectId: uuid.optional(), relationshipTypeId: uuid.optional(), ...paging }).parse(req.query);
+    const f = requests.relationshipListQuery.parse(req.query);
     return model.listRelationships(tx, ws(req), f);
   }));
   app.post(`${W}/relationships`, (req, reply) => inOrg(req, ACCESS.modelWrite, async (tx, ctx) =>
-    answerCreated(reply, await model.createRelationship(tx, ctx, ws(req), relationshipCreate.parse(req.body)))));
+    answerCreated(reply, await model.createRelationship(tx, ctx, ws(req), requests.relationshipCreate.parse(req.body)))));
   app.post(`${W}/relationships/query`, (req) => inOrg(req, ACCESS.modelRead, async (tx) =>
     explore.queryRelationships(tx, await mm.loadMetamodel(tx), ws(req), relationshipQuery.parse(req.body))));
   app.post(`${W}/relationships/bulk`, (req) => inOrg(req, ACCESS.modelWrite, (tx, ctx) =>
     model.bulkUpdateRelationships(tx, ctx, ws(req), bulkRelationshipUpdate.parse(req.body))));
   app.get(`${W}/relationships/export.csv`, async (req, reply) => {
-    const q = z.object({ relationshipTypeId: uuid.optional() }).parse(req.query);
+    const q = requests.relationshipsCsvQuery.parse(req.query);
     const ctx = await inOrg(req, ACCESS.modelRead, async (tx, c) => { await model.assertWorkspace(tx, ws(req)); return c; });
     return sendFile(reply, 'text/csv; charset=utf-8', 'relationships.csv', exportsRepo.exportRelationshipsCsv(pool, ctx, ws(req), q.relationshipTypeId));
   });
   app.get(`${W}/relationships/:id`, (req) => inOrg(req, ACCESS.modelRead, (tx) => model.getRelationship(tx, ws(req), param(req, 'id', 'Relationship'))));
   app.patch(`${W}/relationships/:id`, (req) => inOrg(req, ACCESS.modelWrite, (tx, ctx) =>
-    model.updateRelationship(tx, ctx, ws(req), param(req, 'id', 'Relationship'), relationshipUpdate.parse(req.body))));
+    model.updateRelationship(tx, ctx, ws(req), param(req, 'id', 'Relationship'), requests.relationshipUpdate.parse(req.body))));
   app.delete(`${W}/relationships/:id`, (req, reply) => inOrg(req, ACCESS.modelWrite, async (tx, ctx) => {
     await model.deleteRelationship(tx, ctx, ws(req), param(req, 'id', 'Relationship'));
     return noContent(reply);
   }));
   // Archived objects and relationships: only Administrators see them, or can restore or purge them (2.15 to 2.17).
   app.get(`${W}/archive`, (req) => inOrg(req, ACCESS.orgAdmin, (tx) => {
-    const f = z.object(paging).parse(req.query);
+    const f = requests.pagingQuery.parse(req.query);
     return model.listArchive(tx, ws(req), f);
   }));
   app.post(`${W}/archive/:id/restore`, (req, reply) => inOrg(req, ACCESS.orgAdmin, async (tx, ctx) => {
@@ -739,10 +715,7 @@ export function buildApp(deps: {
 
   const dId = (req: FastifyRequest) => param(req, 'id', 'Diagram');
   app.get(`${W}/diagrams`, (req) => inOrg(req, ACCESS.modelRead, (tx, ctx) => {
-    const f = z.object({
-      q: z.string().max(200).optional(), diagramTypeId: uuid.optional(), domainId: uuid.optional(), subjectObjectId: uuid.optional(), sort: z.enum(DIAGRAM_SORTS).default('name'),
-      dir: z.enum(['asc', 'desc']).default('asc'), ...paging,
-    }).parse(req.query);
+    const f = requests.diagramListQuery.parse(req.query);
     return diagrams.listDiagrams(tx, ws(req), ctx.userId, f);
   }));
   // The Diagrams page (3.16): a page of diagrams with how many match, narrowed by the catalogue's tree, whose choice is too long for an address.
@@ -766,31 +739,28 @@ export function buildApp(deps: {
   }));
   // What a subject diagram lacks, and the operations that update it from the model, which the client sends as one batch (3.34).
   app.get(`${W}/diagrams/:id/subject-update`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const q = z.object({ scope: z.enum(['none', 'children', 'neighbours', 'everything']).default('none') }).parse(req.query);
+    const q = requests.subjectUpdateQuery.parse(req.query);
     return diagrams.subjectPlan(tx, ws(req), dId(req), q.scope);
   }));
   app.get(`${W}/diagrams/:id/info`, (req) => inOrg(req, ACCESS.modelRead, (tx) => diagrams.getDiagramInfo(tx, ws(req), dId(req))));
   app.get(`${W}/diagrams/:id/related`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const q = z.object({ objectId: uuid }).parse(req.query);
+    const q = requests.onDiagramQuery.parse(req.query);
     return diagrams.relatedForDiagram(tx, ws(req), dId(req), q.objectId);
   }));
   app.get(`${W}/diagrams/:id/connector-options`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const q = z.object({ sourceId: uuid, targetId: uuid }).parse(req.query);
+    const q = requests.endsQuery.parse(req.query);
     return diagrams.connectorOptions(tx, ws(req), dId(req), q.sourceId, q.targetId);
   }));
   app.get(`${W}/diagrams/:id/connector-ends`, (req) => inOrg(req, ACCESS.modelRead, (tx) =>
-    diagrams.connectorEnds(tx, ws(req), dId(req), z.object({ objectId: uuid }).parse(req.query).objectId)));
+    diagrams.connectorEnds(tx, ws(req), dId(req), requests.onDiagramQuery.parse(req.query).objectId)));
   // Opens a diagram that exists already, or creates one (3.25).
   app.post(`${W}/diagrams/:id/explode`, (req, reply) => inOrg(req, ACCESS.modelWrite, async (tx, ctx) => {
-    const b = z.object({ objectId: uuid, ask: z.boolean().optional(), excludeObjectTypeIds: excludedObjectTypes.optional() }).strict().parse(req.body);
+    const b = requests.explodeInput.parse(req.body);
     const result = await diagrams.explodeConnector(tx, ctx, ws(req), dId(req), b.objectId, b);
     return result.created ? answerCreated(reply, result) : result;
   }));
   app.get(`${W}/diagrams/:id/matrix`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const q = z.object({
-      rowOffset: z.coerce.number().int().min(0).default(0), columnOffset: z.coerce.number().int().min(0).default(0),
-      limit: z.coerce.number().int().min(1).max(100).default(40), rowQ: z.string().max(200).optional(), columnQ: z.string().max(200).optional(),
-    }).parse(req.query);
+    const q = requests.matrixQuery.parse(req.query);
     return diagrams.matrixForDiagram(tx, ws(req), dId(req), q);
   }));
   app.get(`${W}/diagrams/:id/export`, (req, reply) => inOrg(req, ACCESS.modelRead, async (tx) => {
@@ -810,26 +780,26 @@ export function buildApp(deps: {
   // ---- Exploring, organising and moving data
 
   app.get(`${W}/search`, (req) => inOrg(req, ACCESS.modelRead, async (tx) => {
-    const q = z.object({ q: z.string().trim().min(1).max(200) }).parse(req.query);
+    const q = requests.searchQuery.parse(req.query);
     return explore.search(tx, await mm.loadMetamodel(tx), ws(req), q.q);
   }));
   app.get(`${W}/overview`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const q = z.object({ domainId: uuid.optional() }).parse(req.query);
+    const q = requests.overviewQuery.parse(req.query);
     return explore.overview(tx, ws(req), q.domainId);
   }));
 
   app.get(`${W}/domains`, (req) => inOrg(req, ACCESS.modelRead, (tx) => organise.listDomains(tx, ws(req))));
   app.post(`${W}/domains`, (req, reply) => inOrg(req, ACCESS.modelWrite, async (tx, ctx) =>
-    answerCreated(reply, await organise.createDomain(tx, ctx, ws(req), domainName.parse(req.body).name))));
+    answerCreated(reply, await organise.createDomain(tx, ctx, ws(req), requests.domainInput.parse(req.body).name))));
   app.patch(`${W}/domains/:id`, (req) => inOrg(req, ACCESS.modelWrite, (tx, ctx) =>
-    organise.renameDomain(tx, ctx, ws(req), param(req, 'id', 'Domain'), domainName.parse(req.body).name)));
+    organise.renameDomain(tx, ctx, ws(req), param(req, 'id', 'Domain'), requests.domainInput.parse(req.body).name)));
   app.delete(`${W}/domains/:id`, (req, reply) => inOrg(req, ACCESS.modelWrite, async (tx, ctx) => {
     await organise.deleteDomain(tx, ctx, ws(req), param(req, 'id', 'Domain'));
     return noContent(reply);
   }));
 
   app.get(`${W}/views`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {
-    const q = z.object({ kind: z.enum(['objects', 'relationships']) }).parse(req.query);
+    const q = requests.viewsQuery.parse(req.query);
     return organise.listViews(tx, ws(req), q.kind);
   }));
   app.post(`${W}/views`, (req, reply) => inOrg(req, ACCESS.modelRead, async (tx, ctx) =>
@@ -849,7 +819,7 @@ export function buildApp(deps: {
   });
 
   app.post(`${W}/imports`, { bodyLimit: MAX_UPLOAD, onRequest: importersOnly }, (req, reply) => inOrg(req, ACCESS.importWrite, async (tx, ctx) => {
-    const q = z.object({ format: z.enum(['csv', 'json', 'yaml']), filename: z.string().max(300).default('import') }).parse(req.query);
+    const q = requests.importUploadQuery.parse(req.query);
     if (typeof req.body !== 'string' || req.body.length === 0) throw invalid('That file is empty');
     await model.assertWorkspace(tx, ws(req));
     await promotion.refuseIfLive(tx, ws(req));
@@ -866,7 +836,7 @@ export function buildApp(deps: {
   const LEANIX = '/api/orgs/:org/connectors/leanix';
   const lx = connectors.assertLeanixOn;
   app.put(`${LEANIX}/enabled`, (req) => inOrg(req, ACCESS.orgAdmin, (tx, ctx) =>
-    connectors.setLeanixEnabled(tx, ctx, z.object({ enabled: z.boolean() }).strict().parse(req.body).enabled)));
+    connectors.setLeanixEnabled(tx, ctx, requests.enabledInput.parse(req.body).enabled)));
   app.get(LEANIX, (req) => inOrg(req, ACCESS.orgAdmin, async (tx) => { await lx(tx); return { settings: await connectors.getLeanixSettings(tx) }; }));
   app.put(LEANIX, (req) => inOrg(req, ACCESS.orgAdmin, async (tx, ctx) => { await lx(tx); return connectors.saveLeanixSettings(tx, ctx, req.body); }));
   app.delete(LEANIX, (req, reply) => inOrg(req, ACCESS.orgAdmin, async (tx, ctx) => {
@@ -901,11 +871,11 @@ export function buildApp(deps: {
 
   app.get('/api/orgs/:org/read-only', (req) => inOrg(req, ACCESS.orgRead, async (tx, ctx) => ({ readOnly: await readOnly.modelReadOnly(tx, ctx.orgId) })));
   app.put('/api/orgs/:org/read-only', (req) => inOrg(req, ACCESS.orgAdmin, (tx, ctx) =>
-    readOnly.setModelReadOnly(tx, ctx, z.object({ readOnly: z.boolean() }).strict().parse(req.body).readOnly)));
+    readOnly.setModelReadOnly(tx, ctx, requests.readOnlyInput.parse(req.body).readOnly)));
 
   app.get('/api/orgs/:org/sharing', (req) => inOrg(req, ACCESS.orgRead, async (tx, ctx) => ({ enabled: await sharing.sharingEnabled(tx, ctx.orgId) })));
   app.put('/api/orgs/:org/sharing', (req) => inOrg(req, ACCESS.orgAdmin, (tx, ctx) =>
-    sharing.setSharingEnabled(tx, ctx, z.object({ enabled: z.boolean() }).strict().parse(req.body).enabled)));
+    sharing.setSharingEnabled(tx, ctx, requests.enabledInput.parse(req.body).enabled)));
   app.get(`${W}/diagrams/:id/share-links`, (req) => inOrg(req, ACCESS.shareWrite, (tx) => sharing.listShareLinks(tx, ws(req), dId(req))));
   app.post(`${W}/diagrams/:id/share-links`, (req, reply) => inOrg(req, ACCESS.shareWrite, async (tx, ctx) => {
     if (!(await sharing.sharingEnabled(tx, ctx.orgId))) throw new AppError(409, 'sharing_disabled', 'An Administrator has turned share links off');
@@ -944,15 +914,12 @@ export function buildApp(deps: {
   }));
   app.get(`${S}/w/diagrams/:id/matrix`, (req) => inShare(req, async (tx, link) => {
     await sharing.assertReachable(tx, link, dId(req));
-    const q = z.object({
-      rowOffset: z.coerce.number().int().min(0).default(0), columnOffset: z.coerce.number().int().min(0).default(0),
-      limit: z.coerce.number().int().min(1).max(100).default(40), rowQ: z.string().max(200).optional(), columnQ: z.string().max(200).optional(),
-    }).parse(req.query);
+    const q = requests.matrixQuery.parse(req.query);
     return diagrams.matrixForDiagram(tx, link.workspaceId, dId(req), q);
   }));
   // A catalogue diagram's rows (3.15): only its type, and only the columns it shows.
   app.post(`${S}/w/objects/query`, (req) => inShare(req, async (tx, link) => {
-    const q = z.object({ objectTypeId: uuid, sort: z.string().max(110).default('name'), dir: z.enum(['asc', 'desc']).default('asc'), ...paging }).strict().parse(req.body);
+    const q = requests.sharedCatalogueQuery.parse(req.body);
     const columns = await sharing.catalogueTypeColumns(tx, link, q.objectTypeId);
     if (!columns) throw notFound('Catalogue');
     const sortable = q.sort === 'name' || q.sort === 'status' || columns.some((c) => q.sort === `attr:${c}`);
@@ -994,7 +961,7 @@ export function buildApp(deps: {
   // ---- Events
 
   app.get('/api/orgs/:org/events', (req) => inOrg(req, ACCESS.eventsRead, async (tx) => {
-    const f = z.object({ type: z.string().max(100).optional(), ...paging }).parse(req.query);
+    const f = requests.eventListQuery.parse(req.query);
     const { rows } = await tx.query(
       `SELECT payload, published_at FROM app.events WHERE ($1::text IS NULL OR type = $1) ORDER BY seq DESC LIMIT $2 OFFSET $3`,
       [f.type ?? null, f.limit, f.offset],

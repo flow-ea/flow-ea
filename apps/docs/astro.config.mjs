@@ -2,6 +2,7 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
+import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
 
 export default defineConfig({
   base: '/docs',
@@ -20,11 +21,17 @@ export default defineConfig({
       sidebar: [
         { label: 'User guide', translations: { fr: 'Guide de l’utilisateur', pl: 'Podręcznik użytkownika' }, items: [{ autogenerate: { directory: 'user-guide' } }] },
         { label: 'Running Flow', translations: { fr: 'Exploiter Flow', pl: 'Uruchamianie Flow' }, items: [{ autogenerate: { directory: 'operations' } }] },
-        { label: 'Reference', translations: { fr: 'Référence', pl: 'Dokumentacja techniczna' }, items: [{ autogenerate: { directory: 'reference' } }] },
+        { label: 'Integrations', translations: { fr: 'Intégrations', pl: 'Integracje' }, items: [{ autogenerate: { directory: 'integrations' } }] },
+        { label: 'Reference', translations: { fr: 'Référence', pl: 'Dokumentacja techniczna' }, items: [{ autogenerate: { directory: 'reference' } }, ...openAPISidebarGroups] },
       ],
       customCss: ['./src/styles/flow.css'],
       components: { Head: './src/components/Head.astro', SiteTitle: './src/components/SiteTitle.astro' },
-      plugins: [starlightLinksValidator({ errorOnLocalLinks: false, exclude: ['/', '/docs/metamodel.schema.json'] })],
+      plugins: [
+        // The API reference (13.9), a page per operation, from the file that npm run spec -w @flow-ea/api writes.
+        starlightOpenAPI([{ base: 'reference/api', schema: './public/openapi.json', sidebar: { label: 'API', collapsed: true, operations: { badges: true } } }]),
+        // It writes its pages itself, so the validator cannot see them.
+        starlightLinksValidator({ errorOnLocalLinks: false, exclude: ['/', '/docs/*.json', '/docs/reference/api/', '/docs/reference/api/**'] }),
+      ],
     }),
   ],
 });

@@ -1,6 +1,5 @@
-import { ACCESS, agentProposal, governanceFindingQuery, governanceProposal, governanceRunCreate, type AiModel, connectFinish, connectStart, findingAccept, findingCountsQuery, findingQuery, findingReject, isAdministrator, RUN_STEP_KINDS, type Role } from '@flow-ea/shared';
+import { ACCESS, governanceFindingQuery, governanceRunCreate, type AiModel, connectFinish, connectStart, findingAccept, findingCountsQuery, findingQuery, findingReject, isAdministrator, type Role } from '@flow-ea/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { z } from 'zod';
 import { aiErrorMessage, listModels, messageClient, testAi, type AiEndpoint, type CreateMessage, type AiAccess } from './agent/ai.js';
 import { listSourceTools, type ConnectSource, type SourceAccess } from './agent/mcp.js';
 import { CLIENT_METADATA_PATH, clientMetadata } from './agent/oauth.js';
@@ -12,6 +11,7 @@ import * as reviews from './repo/reviews.js';
 import * as signIns from './repo/sourceSignIn.js';
 import { accessToken, callbackUrl, finishConnect, startConnect, type InTx, type SignInDeps } from './sourceSignIn.js';
 import type { Identity } from './app.js';
+import * as requests from './requests.js';
 
 /**
  * Routes for reviews against sources (14.5 to 14.25) and the AI connection (15.9). People reach them
@@ -34,9 +34,6 @@ export interface ReviewRouteDeps {
   signIn: SignInDeps;
 }
 
-const uuid = z.string().uuid();
-const paging = { limit: z.coerce.number().int().min(1).max(500).default(100), offset: z.coerce.number().int().min(0).default(0) };
-
 export function registerReviewRoutes(app: FastifyInstance, d: ReviewRouteDeps) {
   const { inOrg, param, answerCreated, noContent } = d;
   const O = '/api/orgs/:org';
@@ -49,7 +46,6 @@ export function registerReviewRoutes(app: FastifyInstance, d: ReviewRouteDeps) {
     if (!isAdministrator(ctx.roles)) throw new AppError(403, 'forbidden', 'Only an Administrator can see everyone\'s findings');
     return { everyone: true };
   };
-  const everyoneParam = z.enum(['true', 'false']).optional().transform((v) => v === 'true');
 
   // ---- AI connection (15.9). The transaction ends before the call out, so a slow endpoint holds no connection.
   app.get(`${O}/ai`, (req) => inOrg(req, admin, async (tx) => ({ settings: await reviews.getAiSettings(tx) })));
@@ -138,11 +134,11 @@ export function registerReviewRoutes(app: FastifyInstance, d: ReviewRouteDeps) {
   // ---- Runs (14.10, 14.14, 14.15, 14.24). Only Administrators see a run's trace.
   app.post(`${W}/review-runs`, (req, reply) => inOrg(req, ACCESS.reviewsRun, async (tx, ctx) => answerCreated(reply, await reviews.createRun(tx, ctx, ws(req), req.body))));
   app.get(`${W}/review-runs/estimate`, (req) => inOrg(req, admin, (tx) => {
-    const q = z.object({ reviewId: uuid, objectTypeId: uuid }).parse(req.query);
+    const q = requests.estimateQuery.parse(req.query);
     return reviews.estimateRun(tx, ws(req), q.reviewId, q.objectTypeId);
   }));
   app.get(`${W}/review-runs`, (req) => inOrg(req, ACCESS.findingsRead, (tx, ctx) => {
-    const q = z.object({ ...paging, everyone: everyoneParam }).parse(req.query);
+    const q = requests.runListQuery.parse(req.query);
     return reviews.listRuns(tx, ws(req), whose(ctx, q.everyone), q);
   }));
   /** A run in this workspace that is mine, or any run for an Administrator. */
@@ -163,10 +159,7 @@ export function registerReviewRoutes(app: FastifyInstance, d: ReviewRouteDeps) {
 
   // ---- Findings (14.16 to 14.22). Never on share links.
   app.get(`${W}/findings`, (req) => inOrg(req, ACCESS.findingsRead, (tx, ctx) => {
-    const f = z.object({
-      objectId: uuid.optional(), status: z.enum(['open', 'accepted', 'rejected', 'outdated', 'resolved']).optional(), sourceId: uuid.optional(),
-      reviewId: uuid.optional(), kind: z.string().max(40).optional(), everyone: everyoneParam, ...paging,
-    }).parse(req.query);
+    const f = requests.findingListQuery.parse(req.query);
     return reviews.listFindings(tx, ws(req), whose(ctx, f.everyone), f);
   }));
   // With the catalogue's tree of types and relationships (4.1, 4.2), whose choice is too long for an address.
@@ -175,7 +168,7 @@ export function registerReviewRoutes(app: FastifyInstance, d: ReviewRouteDeps) {
     return reviews.listFindings(tx, ws(req), whose(ctx, f.everyone), f);
   }));
   app.get(`${W}/findings/counts`, (req) => inOrg(req, ACCESS.findingsRead, (tx, ctx) =>
-    reviews.findingCounts(tx, ws(req), whose(ctx, z.object({ everyone: everyoneParam }).parse(req.query).everyone))));
+    reviews.findingCounts(tx, ws(req), whose(ctx, requests.everyoneQuery.parse(req.query).everyone))));
   app.post(`${W}/findings/counts`, (req) => inOrg(req, ACCESS.findingsRead, (tx, ctx) => {
     const { everyone, ...byObject } = findingCountsQuery.parse(req.body ?? {});
     return reviews.findingCounts(tx, ws(req), whose(ctx, everyone), byObject);
@@ -197,7 +190,7 @@ export function registerReviewRoutes(app: FastifyInstance, d: ReviewRouteDeps) {
   app.get(`${G}/tasks/:id/estimate`, (req) => inOrg(req, governs, (tx) => governance.estimateTask(tx, ws(req), taskId(req))));
   app.post(`${G}/tasks/:id/run`, (req, reply) => inOrg(req, governs, async (tx, ctx) =>
     answerCreated(reply, await governance.runTask(tx, ctx, ws(req), taskId(req), governanceRunCreate.parse(req.body ?? {})))));
-  app.get(`${G}/runs`, (req) => inOrg(req, governs, (tx) => governance.listRuns(tx, ws(req), z.object(paging).parse(req.query))));
+  app.get(`${G}/runs`, (req) => inOrg(req, governs, (tx) => governance.listRuns(tx, ws(req), requests.pagingQuery.parse(req.query))));
   // With its trace, which whoever governs may see, since the findings it explains are theirs to decide.
   app.get(`${G}/runs/:id`, (req) => inOrg(req, governs, async (tx) => {
     const id = param(req, 'id', 'Governance run');
@@ -221,8 +214,8 @@ export function registerReviewRoutes(app: FastifyInstance, d: ReviewRouteDeps) {
   async function inAgentRun<T>(req: FastifyRequest, fn: (tx: Tx, ctx: Ctx, run: reviews.AgentRun) => Promise<T>): Promise<T> {
     const { identity, userId } = await d.identify(req);
     if (!d.isAgent(identity)) throw new AppError(403, 'forbidden', 'Only the agent worker can do this');
-    const orgId = uuid.safeParse((req.params as { org?: string }).org);
-    const runId = uuid.safeParse((req.params as { run?: string }).run);
+    const orgId = requests.uuid.safeParse((req.params as { org?: string }).org);
+    const runId = requests.uuid.safeParse((req.params as { run?: string }).run);
     if (!orgId.success || !runId.success) throw notFound('Review run');
     return withTx(d.pool, { orgId: orgId.data, userId }, async (tx) => {
       const { rows: [o] } = await tx.query('SELECT reviews_enabled FROM app.organisations WHERE id = $1', [orgId.data]);
@@ -249,7 +242,7 @@ export function registerReviewRoutes(app: FastifyInstance, d: ReviewRouteDeps) {
   app.get(`${A}/other-diagrams/:diagram`, (req) => inAgentRun(req, (tx, _ctx, run) => governance.agentOtherDiagram(tx, run, param(req, 'diagram', 'Diagram'))));
   app.get(`${A}/other-objects/:obj`, (req) => inAgentRun(req, (tx, _ctx, run) => reviews.agentOtherObject(tx, run, param(req, 'obj', 'Object'))));
   app.get(`${A}/search`, (req) => inAgentRun(req, async (tx, _ctx, run) => {
-    const q = z.object({ q: z.string().trim().min(1).max(200) }).parse(req.query).q;
+    const q = requests.searchQuery.parse(req.query).q;
     const { rows } = await tx.query(
       `SELECT o.id, o.name, t.name AS type FROM app.objects o JOIN app.object_types t ON t.id = o.object_type_id
        WHERE o.workspace_id = $1 AND o.name ILIKE '%' || replace(replace(replace($2, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'
@@ -261,7 +254,7 @@ export function registerReviewRoutes(app: FastifyInstance, d: ReviewRouteDeps) {
   // An access token for one of the run's sources: its requester's own, or the organisation's (14.14, 14.26).
   app.post(`${A}/sources/:source/token`, async (req) => {
     const sourceId = param(req, 'source', 'Source');
-    const { fresh } = z.object({ fresh: z.boolean().default(false) }).strict().parse(req.body ?? {});
+    const { fresh } = requests.agentTokenInput.parse(req.body ?? {});
     const { run, ctx } = await inAgentRun(req, async (_tx, ctx, run) => ({ run, ctx }));
     if (!run.definition.sourceIds.includes(sourceId)) throw notFound('Source');
     const inTx: InTx = (fn) => withTx(d.pool, { orgId: ctx.orgId, userId: ctx.userId }, (tx) => fn(tx, ctx));
@@ -269,35 +262,26 @@ export function registerReviewRoutes(app: FastifyInstance, d: ReviewRouteDeps) {
   });
   app.post(`${A}/findings`, (req) => inAgentRun(req, (tx, ctx, run) => {
     if (run.governance) {
-      const { proposal, ...item } = z.object({ objectId: uuid.optional(), diagramId: uuid.optional(), proposal: governanceProposal }).strict().parse(req.body);
+      const { proposal, ...item } = requests.agentGovernanceFinding.parse(req.body);
       return governance.proposeFinding(tx, ctx, run, item, proposal);
     }
-    const body = z.object({ objectId: uuid, proposal: agentProposal }).strict().parse(req.body);
+    const body = requests.agentReviewFinding.parse(req.body);
     return reviews.proposeFinding(tx, ctx, run, body.objectId, body.proposal);
   }));
-  app.post(`${A}/steps`, (req) => inAgentRun(req, (tx, _ctx, run) => reviews.recordSteps(tx, run, z.object({
-    steps: z.array(z.object({
-      kind: z.enum(RUN_STEP_KINDS), objectId: uuid.nullish(), diagramId: uuid.nullish(), sourceName: z.string().max(200).nullish(), detail: z.record(z.unknown()).optional(),
-    }).strict()).max(200),
-    usage: z.object({ input: z.number().int().min(0), output: z.number().int().min(0) }).strict().optional(),
-    sources: z.array(z.object({ id: uuid, ok: z.boolean(), message: z.string().max(1000).optional() }).strict()).max(50).optional(),
-  }).strict().parse(req.body))));
-  const doneBody = z.object({ located: z.boolean(), consultedSourceIds: z.array(uuid).max(50), completed: z.boolean().default(false) }).strict();
+  app.post(`${A}/steps`, (req) => inAgentRun(req, (tx, _ctx, run) => reviews.recordSteps(tx, run, requests.agentSteps.parse(req.body))));
   app.post(`${A}/objects/:obj/done`, (req) => inAgentRun(req, async (tx, ctx, run) => {
     const objectId = param(req, 'obj', 'Object');
-    const body = doneBody.parse(req.body);
+    const body = requests.agentItemDone.parse(req.body);
     if (run.governance) await governance.itemDone(tx, ctx, run, { objectId }, body);
     else await reviews.objectDone(tx, ctx, run, objectId, body);
     return { ok: true };
   }));
   app.post(`${A}/diagrams/:diagram/done`, (req) => inAgentRun(req, async (tx, ctx, run) => {
-    await governance.itemDone(tx, ctx, run, { diagramId: param(req, 'diagram', 'Diagram') }, doneBody.parse(req.body));
+    await governance.itemDone(tx, ctx, run, { diagramId: param(req, 'diagram', 'Diagram') }, requests.agentItemDone.parse(req.body));
     return { ok: true };
   }));
   app.post(`${A}/finish`, (req) => inAgentRun(req, async (tx, _ctx, run) => {
-    await reviews.finishRun(tx, run, z.object({
-      status: z.enum(['done', 'failed']), error: z.string().max(2000).nullish(), unreachableSources: z.array(z.string().max(200)).max(50).optional(),
-    }).strict().parse(req.body));
+    await reviews.finishRun(tx, run, requests.agentFinish.parse(req.body));
     return { ok: true };
   }));
 }
