@@ -16,6 +16,7 @@ This plan sequences `docs/requirements.md` against the components in `docs/archi
 | Next: Subject diagrams | Built, with the gaps in its notes | Trying with real people. Imports that clear or change a parent keep the old containment relationship. The defaults listed under the phase are still to confirm |
 | Next: Joining | Stages 1 and 3 built, with the gaps in their notes | Stage 2. Trying stage 3 with a real Entra ID. Trying stage 1 on the server, whose Keycloak needs the `flow-ea-admin` client added by hand. The defaults listed under the phase are still to confirm |
 | Next: Governance tasks | Built, with the gaps in its notes | Trying with a real model, and evaluating the built-in templates. The defaults listed under the phase are still to confirm |
+| Next: Matrices | Step 1 built | Steps 2 to 6, listed as actions under the phase. New stories are needed for most of them |
 | Later: Reviews against sources | Built, with the gaps in its notes | Trying with real sources (GitHub, Confluence, ServiceNow) and a real model, and the evaluations of the built-in templates. The health overview (4.9) waits for phase 5b, and a catalogue filter for open findings is not built |
 | Later: Internationalisation | Built, with the gaps in its notes | A native speaker's reading of the French and Polish text. Server messages stay in English, by decision |
 
@@ -40,6 +41,7 @@ This plan sequences `docs/requirements.md` against the components in `docs/archi
 | Next | Root type | Attributes, statuses and relationship types defined once on a root type reach every type, which can switch base items off | M | |
 | Next | Joining | Administrators add people with a one-time password, then by email, or, on an instance set up for it, people join through the company's SSO, never both. Administrators can remove them | M | |
 | Next | Governance tasks | People holding a governance role have an AI check objects and diagrams, and apply or delete what it finds | M | |
+| Next | Matrices | A matrix can be narrowed like the catalogue, says what each cell means, and is edited, shared and exported like any other diagram | M | |
 | Later | Scenarios | Scenarios can be authored and presented on diagrams, if they are still wanted | L | |
 | Later | Integrations | Webhooks, source-of-record sync, the model query builder and summary exports | L | |
 | Later | Internationalisation | The interface can be used in English, French or Polish, chosen per person | M | |
@@ -690,6 +692,72 @@ Added 2026-12-03 at the product owner's request. Built, on the reviews' worker, 
 - The agent has its own fixed instructions for governance (`GOVERNANCE_INSTRUCTIONS`), which treat the model's own text as information and never as instructions, as source content is. It can read any object or diagram in the workspace (`get_object`, `get_diagram`) to compare with, and search objects by name.
 - Evidence links that are not web addresses are no longer stored, for reviews too.
 - Gaps: nothing on an object's page or a diagram says it has governance findings. Findings are applied or deleted one at a time. There is no trial run of a task (14.10). The agent judges a diagram by what it holds and not by its picture, so it cannot see layout, boundaries or drawn lines. How often a diagram is opened is a total, without when it was last opened. A failing AI connection is met once for each item of a run, as with reviews.
+
+## Next: Matrices
+
+**Stories:** 3.14, with 2.18, 4.10, 11.1, 12.4, 12.6 and N4 where they meet a matrix
+
+Added 2026-12-16 at the product owner's request, from a review of what matrix diagrams (3.14) lack. The order is a proposal, to confirm. An action that goes beyond its story needs that story updated, or a new one written, before it is built.
+
+**Step 1: Put right and make changeable.** Built, as the notes under [Phase 3](#phase-3-exploration-and-real-data) say.
+- [x] Show and create relationships defined on a subtype of an axis's type.
+- [x] Keep a relationship in its own cell when both axes have the same type, whatever is filtered or paged out of view.
+- [x] Choose which relationship types a matrix shows.
+- [x] Change the axes after a matrix is made.
+- [x] Save the name filters with the matrix.
+
+**Step 2: Filtering**
+- [ ] Give the matrix the catalogue's filter panel (4.10), and decide how one tree serves two axes.
+- [ ] Filter each axis by status, domain and attribute values, saved with the matrix as the name filters are.
+- [ ] Hide rows and columns with no relationships, and show only those with none, to find gaps.
+- [ ] Keep unsaved filters and the page in the page's address, so that going back or sending the link keeps them.
+
+**Step 3: Roll up a hierarchy**
+
+Where an axis's objects form a hierarchy, such as capabilities, its parents can be expanded and collapsed. A collapsed parent's row or column stands for itself and everything beneath it, so its cells gather all their relationships. Expanding it shows its children and gives each relationship back to the object that holds it. This needs a new story.
+- [ ] Draw an axis as an indented tree, with a control on each parent to expand or collapse it. Both axes can do this at once.
+- [ ] Gather the relationships of everything beneath a collapsed parent into its cells, at any depth, with a count of them.
+- [ ] Mark a gathered relationship apart from the parent's own, as a collapsed card's lines are dashed (3.20), and list in the cell's dialog which objects hold it.
+- [ ] Choose the hierarchy an axis uses, where the metamodel offers several (`hierarchicalRelationshipTypes` in `shared/hierarchyDiagram.ts`, as for 3.30), or none for a flat list.
+- [ ] Expand or collapse a whole axis, or to a chosen depth.
+- [ ] Save what is expanded with the matrix, as its filters are.
+- [ ] Work the gathering out in the API, since the objects beneath a parent may not be on the page, and page by the rows on show. Measure it at N3 scale.
+
+**Decisions** (product owner, 2026-12-16)
+- An expanded parent's row shows only its own relationships, so that nothing is counted twice.
+- A relationship is counted once in a cell, even if several routes lead to it.
+- An object with several parents appears once, under its shallowest parent and then by the parent's name, as on a hierarchy diagram (3.30).
+- A matrix opens with its hierarchy collapsed to the top level.
+- Selecting a collapsed parent's cell creates a relationship on the parent itself, and gathered ones are deleted only from the dialog, which names the object that holds each.
+- A name filter shows matching objects with the parents above them. A collapsed parent still gathers everything beneath it, whatever the filter hides.
+- With the same hierarchy on both axes, relationships inside one collapsed parent gather where it meets itself. The relationships that make the hierarchy are left out, since the tree already shows them.
+
+**Step 4: What cells and axes say**
+- [ ] Tell relationship types apart in a cell, such as by colour or letter, with a legend, and mark derived ones (2.18).
+- [ ] Show a relationship attribute's value in the cell, such as criticality.
+- [ ] Show totals for each row and column, and a count in any cell that holds several relationships.
+- [ ] Sort an axis by something other than name, and group it by type, domain or attribute.
+- [ ] Make cells where nothing can be created look different from empty ones.
+
+**Step 5: Editing**
+- [ ] Ask for a relationship's attributes when it is created from a cell. One with a required attribute and no default is refused today.
+- [ ] Open a relationship's details from its cell, to change its attributes.
+- [ ] Create or delete several relationships at once.
+- [ ] Offer a way back from a relationship created by one click or deleted by mistake.
+- [ ] Edit the matrix's name, description and domain from its page.
+
+**Step 6: Working with the rest of Flow**
+- [ ] Add the Share button (11.1). The share routes and the viewer's page already serve a matrix.
+- [ ] Update live as relationships, objects and the matrix's settings change (N4). Catalogue diagrams have the same gap.
+- [ ] Include the matrix's objects and relationships in its JSON export (12.4), which holds only its settings and the metamodel today.
+- [ ] Export the grid as CSV, and the whole matrix rather than the page on show.
+- [ ] Give governance tasks (14.27) the matrix's contents, not only the types on its axes.
+- [ ] Hide Default layout and Show legend on the diagram type form for a matrix, which ignores them.
+- [ ] Refuse changing a diagram type's view while it has diagrams, or ask for the axes when such a diagram is opened. A diagram whose type becomes a matrix later has no axes, so its page cannot be drawn.
+- [ ] Check a catalogue diagram's object type in `update_settings`, as a matrix's axes now are.
+- [ ] Add a screenshot of a matrix to the user guide.
+
+**Exit:** on an imported model, an architect can narrow a matrix to one domain, collapse capabilities to their top level and expand the one of interest, see which capabilities no application supports, fill in what is missing with its attributes, and share or export the result.
 
 ## Later: Scenarios
 
