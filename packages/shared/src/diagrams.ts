@@ -70,6 +70,15 @@ export function withoutLinesTo(lines: DrawnLine[], ends: ReadonlySet<string>): D
   return lines.some((l) => ends.has(l.source) || ends.has(l.target)) ? lines.filter((l) => !ends.has(l.source) && !ends.has(l.target)) : lines;
 }
 
+/** How far an axis's tree is open (3.42): every parent above `depth`, where 0 is the top level, except that those in `toggled` are the other way. */
+export const matrixExpansion = z.object({
+  depth: z.number().int().min(0).max(100).default(0),
+  toggled: z.array(uuid).max(5000).default([]),
+}).strict();
+/** The relationship that makes an axis a tree, and which of its ends is the parent. */
+export const matrixTree = matrixExpansion.extend({ relationshipTypeId: uuid, parentIsSource: z.boolean() }).strict();
+export type MatrixTree = z.infer<typeof matrixTree>;
+
 export const matrixView = z.object({
   rowTypeId: uuid,
   columnTypeId: uuid,
@@ -78,8 +87,27 @@ export const matrixView = z.object({
   /** The name filters it opens with. */
   rowQ: z.string().max(200).default(''),
   columnQ: z.string().max(200).default(''),
+  /** Null lists the axis flat. */
+  rowTree: matrixTree.nullable().default(null),
+  columnTree: matrixTree.nullable().default(null),
 }).strict();
 export type MatrixSettings = z.infer<typeof matrixView>;
+
+/** A part of a matrix to read. An expansion left out is the one saved with the matrix. */
+export const matrixQuery = z.object({
+  rowOffset: z.number().int().min(0).default(0),
+  columnOffset: z.number().int().min(0).default(0),
+  limit: z.number().int().min(1).max(100).default(40),
+  rowQ: z.string().max(200).optional(),
+  columnQ: z.string().max(200).optional(),
+  rowExpansion: matrixExpansion.optional(),
+  columnExpansion: matrixExpansion.optional(),
+}).strict();
+export type MatrixQuery = z.infer<typeof matrixQuery>;
+
+/** A cell whose gathered relationships are wanted one by one (3.42), and which of its ends are collapsed parents. */
+export const matrixCellQuery = z.object({ rowId: uuid, columnId: uuid, rowCollapsed: z.boolean(), columnCollapsed: z.boolean() }).strict();
+export type MatrixCellQuery = z.infer<typeof matrixCellQuery>;
 export const catalogueView = z.object({
   objectTypeId: uuid,
   attributeKeys: z.array(z.string().min(1).max(100)).max(50).default([]),

@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { Modal } from '../components/Modal';
 import { DomainField, useDomains } from '../components/ObjectFields';
-import { MatrixFields, matrixChoiceReady, type MatrixChoice } from '../components/MatrixFields';
+import { EMPTY_MATRIX, MatrixFields, matrixChoiceReady, type MatrixChoice } from '../components/MatrixFields';
 import { ErrorMessage, Field, Panel, useAction } from '../components/ui';
 import { useSession, type ModelObject } from '../session';
 import { NewHierarchyDiagram } from './NewHierarchyDiagram';
@@ -32,7 +32,7 @@ function NewDiagram({ metamodel, onClose }: { metamodel: Metamodel; onClose: () 
   const [name, setName] = useState('');
   const [diagramTypeId, setDiagramTypeId] = useState(types.find((t) => t.renderer === 'graph')?.id ?? types[0]?.id ?? '');
   const [domainId, setDomainId] = useState('');
-  const [matrix, setMatrix] = useState<MatrixChoice>({ rowTypeId: '', columnTypeId: '', relationshipTypeIds: null });
+  const [matrix, setMatrix] = useState<MatrixChoice>(EMPTY_MATRIX);
   const [objectTypeId, setObjectTypeId] = useState('');
   const [attributeKeys, setAttributeKeys] = useState<string[]>([]);
   const chosen = types.find((t) => t.id === diagramTypeId);
@@ -62,7 +62,7 @@ function NewDiagram({ metamodel, onClose }: { metamodel: Metamodel; onClose: () 
       }}>
         <Field label={tr('Name')} error={a.fields.find((f) => f.field === 'name')?.message}><input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
         <Field label={tr('Diagram type')} error={a.fields.find((f) => f.field === 'diagramTypeId')?.message}>
-          <select value={diagramTypeId} onChange={(e) => { setDiagramTypeId(e.target.value); setExcluded(new Set()); setMatrix({ rowTypeId: '', columnTypeId: '', relationshipTypeIds: null }); }}>
+          <select value={diagramTypeId} onChange={(e) => { setDiagramTypeId(e.target.value); setExcluded(new Set()); setMatrix(EMPTY_MATRIX); }}>
             {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.renderer === 'graph' ? '' : ` (${t.renderer})`}</option>)}
           </select>
         </Field>

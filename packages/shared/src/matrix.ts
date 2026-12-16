@@ -1,4 +1,5 @@
 import { endFits, familyAtEnd, familyOf, type TypeNode } from './hierarchy.js';
+import { hierarchicalRelationshipTypes, type HierarchyEnds } from './hierarchyDiagram.js';
 
 /** The two types a matrix diagram joins (3.14). Each axis lists the objects of its type and its subtypes. */
 export interface MatrixAxes { rowTypeId: string; columnTypeId: string }
@@ -52,17 +53,116 @@ export function shownMatrixOptions<R extends Ends>(options: readonly MatrixOptio
   return shown.length ? shown : [...options];
 }
 
-/** The cell a relationship sits in, given its ends' types, or null when either end is not among the rows and columns on show. */
-export function matrixCellOf(
-  types: readonly TypeNode[], axes: MatrixAxes,
-  rowTypes: ReadonlyMap<string, string>, columnTypes: ReadonlyMap<string, string>,
-): (sourceId: string, targetId: string) => { rowId: string; columnId: string; from: 'row' | 'column' } | null {
+/** An object counted on an axis: its type, and the row or column that stands for it, which is itself or a collapsed parent. */
+export interface MatrixMember { objectTypeId: string; cell: string }
+
+/** The cell a relationship sits in, or null when either end is not on show. */
+export function matrixCellOf(types: readonly TypeNode[], axes: MatrixAxes, rowMembers: ReadonlyMap<string, MatrixMember>, columnMembers: ReadonlyMap<string, MatrixMember>) {
   const rows = new Set(familyOf(types, axes.rowTypeId));
   const columns = new Set(familyOf(types, axes.columnTypeId));
-  return (sourceId, targetId) => {
-    if (rowTypes.has(sourceId) && columnTypes.has(targetId)) return { rowId: sourceId, columnId: targetId, from: 'row' };
-    const s = columnTypes.get(sourceId);
-    const t = rowTypes.get(targetId);
-    return s && t && !readsFromRow(rows, columns, s, t) ? { rowId: targetId, columnId: sourceId, from: 'column' } : null;
+  return (sourceId: string, targetId: string): { rowId: string; columnId: string; from: 'row' | 'column' } | null => {
+    const source = rowMembers.get(sourceId);
+    const target = columnMembers.get(targetId);
+    if (source && target) return { rowId: source.cell, columnId: target.cell, from: 'row' };
+    const s = columnMembers.get(sourceId);
+    const t = rowMembers.get(targetId);
+    return s && t && !readsFromRow(rows, columns, s.objectTypeId, t.objectTypeId) ? { rowId: t.cell, columnId: s.cell, from: 'column' } : null;
   };
+}
+
+// ---- Rolling up a hierarchy (3.42)
+
+/** The relationship types that can make an axis's objects a tree: the same rule as a hierarchy diagram's (3.30). */
+export const matrixHierarchies = <R extends HierarchyEnds>(m: { objectTypes: readonly TypeNode[]; relationshipTypes: readonly R[] }, axisTypeId: string): R[] =>
+  hierarchicalRelationshipTypes(m, { objectTypeIds: [axisTypeId] });
+
+/** Which parents are open: those above `depth`, where 0 is the top level, except that each id in `toggled` is the other way. */
+export interface MatrixExpansion { depth: number; toggled: readonly string[] }
+
+export interface MatrixForest {
+  roots: string[];
+  childrenOf: Map<string, string[]>;
+  parentOf: Map<string, string>;
+  /** How many levels it has. */
+  levels: number;
+}
+
+/**
+ * The tree an axis is drawn as. `ids` are its objects in name order, and every one appears once: under
+ * its shallowest parent, then the first by name. Objects only in a cycle start from the first by name.
+ */
+export function matrixForest(ids: readonly string[], edges: readonly { parentId: string; childId: string }[]): MatrixForest {
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  const byName = (a: string, b: string) => rank.get(a)! - rank.get(b)!;
+  const below = new Map<string, string[]>();
+  const hasParent = new Set<string>();
+  for (const { parentId, childId } of edges) {
+    if (parentId === childId || !rank.has(parentId) || !rank.has(childId)) continue;
+    const children = below.get(parentId);
+    if (children) children.push(childId); else below.set(parentId, [childId]);
+    hasParent.add(childId);
+  }
+  const childrenOf = new Map<string, string[]>();
+  const parentOf = new Map<string, string>();
+  const seen = new Set<string>();
+  let levels = 0;
+  const walk = (starts: string[]) => {
+    for (const id of starts) seen.add(id);
+    let level = starts;
+    for (let depth = 1; level.length > 0; depth++) {
+      levels = Math.max(levels, depth);
+      const next: string[] = [];
+      for (const parent of level) {
+        const own = (below.get(parent) ?? []).filter((c) => !seen.has(c) && seen.add(c)).sort(byName);
+        if (own.length === 0) continue;
+        childrenOf.set(parent, own);
+        for (const c of own) { parentOf.set(c, parent); next.push(c); }
+      }
+      level = next.sort(byName);
+    }
+  };
+  const roots = ids.filter((id) => !hasParent.has(id));
+  walk(roots);
+  for (const id of ids) if (!seen.has(id)) { roots.push(id); walk([id]); }
+  return { roots: roots.sort(byName), childrenOf, parentOf, levels };
+}
+
+export interface MatrixTreeItem {
+  id: string;
+  /** 0 at the top level. */
+  depth: number;
+  children: number;
+  expanded: boolean;
+  /** Held open because the filter matched something beneath it. */
+  locked: boolean;
+}
+
+/**
+ * The rows or columns on show, in order. With a filter, an object shows if it matches, holds a match,
+ * which it is opened to reveal, or is beneath an open one that matches.
+ */
+export function matrixTreeItems(forest: MatrixForest, expansion: MatrixExpansion, matches: ReadonlySet<string> | null): MatrixTreeItem[] {
+  const above = new Set<string>();
+  for (const id of matches ?? []) for (let p = forest.parentOf.get(id); p && !above.has(p); p = forest.parentOf.get(p)) above.add(p);
+  const toggled = new Set(expansion.toggled);
+  const out: MatrixTreeItem[] = [];
+  const stack = [...forest.roots].reverse().map((id) => ({ id, depth: 0, underMatch: false }));
+  for (let at = stack.pop(); at; at = stack.pop()) {
+    const { id, depth } = at;
+    const matched = at.underMatch || !!matches?.has(id);
+    const locked = above.has(id);
+    if (matches && !matched && !locked) continue;
+    const children = forest.childrenOf.get(id) ?? [];
+    const expanded = children.length > 0 && (locked || (depth < expansion.depth) !== toggled.has(id));
+    out.push({ id, depth, children: children.length, expanded, locked });
+    if (expanded) for (let i = children.length - 1; i >= 0; i--) stack.push({ id: children[i]!, depth: depth + 1, underMatch: matched });
+  }
+  return out;
+}
+
+/** An object and everything beneath it, which is what it stands for while collapsed. */
+export function matrixMembers(forest: MatrixForest, id: string): string[] {
+  const out = [id];
+  for (let i = 0; i < out.length; i++) for (const c of forest.childrenOf.get(out[i]!) ?? []) out.push(c);
+  return out;
 }

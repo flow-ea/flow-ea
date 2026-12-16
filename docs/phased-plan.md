@@ -16,7 +16,7 @@ This plan sequences `docs/requirements.md` against the components in `docs/archi
 | Next: Subject diagrams | Built, with the gaps in its notes | Trying with real people. Imports that clear or change a parent keep the old containment relationship. The defaults listed under the phase are still to confirm |
 | Next: Joining | Stages 1 and 3 built, with the gaps in their notes | Stage 2. Trying stage 3 with a real Entra ID. Trying stage 1 on the server, whose Keycloak needs the `flow-ea-admin` client added by hand. The defaults listed under the phase are still to confirm |
 | Next: Governance tasks | Built, with the gaps in its notes | Trying with a real model, and evaluating the built-in templates. The defaults listed under the phase are still to confirm |
-| Next: Matrices | Step 1 built | Steps 2 to 6, listed as actions under the phase. New stories are needed for most of them |
+| Next: Matrices | Steps 1 and 3 built | Steps 2 and 4 to 6, listed as actions under the phase. New stories are needed for most of them |
 | Later: Reviews against sources | Built, with the gaps in its notes | Trying with real sources (GitHub, Confluence, ServiceNow) and a real model, and the evaluations of the built-in templates. The health overview (4.9) waits for phase 5b, and a catalogue filter for open findings is not built |
 | Later: Internationalisation | Built, with the gaps in its notes | A native speaker's reading of the French and Polish text. Server messages stay in English, by decision |
 
@@ -712,16 +712,16 @@ Added 2026-12-16 at the product owner's request, from a review of what matrix di
 - [ ] Hide rows and columns with no relationships, and show only those with none, to find gaps.
 - [ ] Keep unsaved filters and the page in the page's address, so that going back or sending the link keeps them.
 
-**Step 3: Roll up a hierarchy**
+**Step 3: Roll up a hierarchy** (3.42). Built.
 
-Where an axis's objects form a hierarchy, such as capabilities, its parents can be expanded and collapsed. A collapsed parent's row or column stands for itself and everything beneath it, so its cells gather all their relationships. Expanding it shows its children and gives each relationship back to the object that holds it. This needs a new story.
-- [ ] Draw an axis as an indented tree, with a control on each parent to expand or collapse it. Both axes can do this at once.
-- [ ] Gather the relationships of everything beneath a collapsed parent into its cells, at any depth, with a count of them.
-- [ ] Mark a gathered relationship apart from the parent's own, as a collapsed card's lines are dashed (3.20), and list in the cell's dialog which objects hold it.
-- [ ] Choose the hierarchy an axis uses, where the metamodel offers several (`hierarchicalRelationshipTypes` in `shared/hierarchyDiagram.ts`, as for 3.30), or none for a flat list.
-- [ ] Expand or collapse a whole axis, or to a chosen depth.
-- [ ] Save what is expanded with the matrix, as its filters are.
-- [ ] Work the gathering out in the API, since the objects beneath a parent may not be on the page, and page by the rows on show. Measure it at N3 scale.
+Where an axis's objects form a hierarchy, such as capabilities, its parents can be expanded and collapsed. A collapsed parent's row or column stands for itself and everything beneath it, so its cells gather all their relationships. Expanding it shows its children and gives each relationship back to the object that holds it.
+- [x] Draw an axis as an indented tree, with a control on each parent to expand or collapse it. Both axes can do this at once.
+- [x] Gather the relationships of everything beneath a collapsed parent into its cells, at any depth, with a count of them.
+- [x] Mark a gathered relationship apart from the parent's own, as a collapsed card's lines are dashed (3.20), and list in the cell's dialog which objects hold it.
+- [x] Choose the hierarchy an axis uses, where the metamodel offers several (`hierarchicalRelationshipTypes` in `shared/hierarchyDiagram.ts`, as for 3.30), or none for a flat list.
+- [x] Expand or collapse a whole axis, or to a chosen depth.
+- [x] Save what is expanded with the matrix, as its filters are.
+- [x] Work the gathering out in the API, since the objects beneath a parent may not be on the page, and page by the rows on show. Measure it at N3 scale.
 
 **Decisions** (product owner, 2026-12-16)
 - An expanded parent's row shows only its own relationships, so that nothing is counted twice.
@@ -731,6 +731,15 @@ Where an axis's objects form a hierarchy, such as capabilities, its parents can 
 - Selecting a collapsed parent's cell creates a relationship on the parent itself, and gathered ones are deleted only from the dialog, which names the object that holds each.
 - A name filter shows matching objects with the parents above them. A collapsed parent still gathers everything beneath it, whatever the filter hides.
 - With the same hierarchy on both axes, relationships inside one collapsed parent gather where it meets itself. The relationships that make the hierarchy are left out, since the tree already shows them.
+
+**Notes from the build**
+- `settings.matrix` gained `rowTree` and `columnTree`: the relationship type, which end is the parent, and what is open, held as a depth and the ids that differ from it (`toggled`) rather than a list of every open parent. So "All levels" stays true as objects are added, and there is no migration.
+- The tree and the rows on show are worked out in `packages/shared/src/matrix.ts`, and read in `apps/api/src/repo/matrix.ts`, which took the matrix code from `repo/diagrams.ts`. An axis with a tree loads all its objects and its hierarchy's relationships on each read. An object whose only parents form a cycle starts at the first of them by name.
+- Cells return the gathered relationships as counts (`gathered`), and `POST …/diagrams/:id/matrix/cell` lists one cell's. `POST …/diagrams/:id/matrix` reads a matrix with the parents open that the reader has open, and `GET` with those saved. Share links have both.
+- Connector lines (2.18) are gathered too. An object's own parent field is not read, only the relationship, which nesting creates (1.7).
+- Save filters became Save view, since it now saves what is open as well.
+- Measured at N3 scale (`scripts/scale.ts`), at the 95th percentile: 70 ms with 5,000 capabilities as a tree, and 660 ms with 60,000 applications as one, against N2's 2 seconds.
+- Gaps: deleting a gathered relationship is one at a time, and a picture exports only the page on show, as before.
 
 **Step 4: What cells and axes say**
 - [ ] Tell relationship types apart in a cell, such as by colour or letter, with a legend, and mark derived ones (2.18).
@@ -755,7 +764,7 @@ Where an axis's objects form a hierarchy, such as capabilities, its parents can 
 - [ ] Hide Default layout and Show legend on the diagram type form for a matrix, which ignores them.
 - [ ] Refuse changing a diagram type's view while it has diagrams, or ask for the axes when such a diagram is opened. A diagram whose type becomes a matrix later has no axes, so its page cannot be drawn.
 - [ ] Check a catalogue diagram's object type in `update_settings`, as a matrix's axes now are.
-- [ ] Add a screenshot of a matrix to the user guide.
+- [x] Add a screenshot of a matrix to the user guide, from a sample matrix in the trial's Acme data.
 
 **Exit:** on an imported model, an architect can narrow a matrix to one domain, collapse capabilities to their top level and expand the one of interest, see which capabilities no application supports, fill in what is missing with its attributes, and share or export the result.
 

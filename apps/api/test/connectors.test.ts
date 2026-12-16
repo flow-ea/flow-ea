@@ -348,6 +348,15 @@ describe('2.18: connections through a connector', () => {
     const cells = ok(await s.viewer.get(`${s.W}/diagrams/${matrix.id}/matrix`));
     expect(cells.options.find((o: any) => o.derived)).toMatchObject({ relationshipTypeId: s.iface, label: 'connects via Interface to' });
     expect(cells.cells).toEqual([{ relationshipId: `derived:${line.id}`, relationshipTypeId: s.iface, rowId: crm, columnId: erp, from: 'row', viaObjectId: object.id, viaName: 'Orders API' }]);
+
+    // Beneath a collapsed parent, it is gathered with the rest (3.42).
+    const partOf = ok(await s.admin.post(`${s.M}/relationship-types`, { name: 'is made of', inverseName: 'is part of', sourceTypeId: s.app, targetTypeId: s.app }), 201).id;
+    const suite = await s.object(s.app, 'Suite');
+    ok(await s.architect.post(`${s.W}/relationships`, { relationshipTypeId: partOf, sourceId: suite, targetId: crm }), 201);
+    const rolled = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'R', diagramTypeId: matrixType, matrix: { rowTypeId: s.app, columnTypeId: s.app, relationshipTypeIds: [s.iface], rowTree: { relationshipTypeId: partOf, parentIsSource: true } } }), 201);
+    expect(ok(await s.viewer.get(`${s.W}/diagrams/${rolled.id}/matrix`)).gathered).toEqual([{ rowId: suite, columnId: erp, relationshipTypeId: s.iface, from: 'row', count: 1 }]);
+    const held = ok(await s.viewer.post(`${s.W}/diagrams/${rolled.id}/matrix/cell`, { rowId: suite, columnId: erp, rowCollapsed: true, columnCollapsed: false }));
+    expect(held).toMatchObject({ total: 1, items: [{ row: { name: 'CRM' }, column: { name: 'ERP' }, viaName: 'Orders API' }] });
   });
 
   it('roll up from children, traced to the child', async () => {

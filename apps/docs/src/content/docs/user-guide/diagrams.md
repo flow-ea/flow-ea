@@ -32,9 +32,26 @@ A dot marks two objects that are related. Hover over it to see how.
 
 **Choose what it shows.** **Axes and relationships** changes the rows, the columns and which relationships count. It starts with **All relationships between them**, which includes any the metamodel gains later. Untick that to pick particular ones. Changing an axis goes back to all relationships and clears that axis's filter.
 
-**Save its filters.** Typing in a filter box narrows the rows or columns by name, for you only. **Save filters** keeps the filters with the diagram, so everyone opens it that way. **Reset filters** goes back to the saved ones.
+**Save the view.** Typing in a filter box narrows the rows or columns by name, for you only, and so does expanding or collapsing a parent. **Save view** keeps both with the diagram, so everyone opens it that way. **Reset view** goes back to what was saved.
 
-You need to be able to edit diagrams to change the axes and relationships or save filters. While the model is read-only you can still do both, but you can't change relationships from the cells.
+### Roll up a hierarchy
+
+If an axis's objects form a hierarchy, such as capabilities within capabilities, the matrix can draw it as a tree whose parents expand and collapse.
+
+1. Choose **Axes and relationships**, or do this while creating the matrix.
+2. Under **Row hierarchy** or **Column hierarchy**, choose the relationship. It's listed both ways round, so pick the one that reads from the parent to the child, such as Capability **is broader than** Capability. The choice appears only if the metamodel has a relationship, with containment on, that joins the type to itself.
+3. Use the arrow beside a parent to expand or collapse it. **Open rows** and **Open columns** open a whole axis to a level.
+
+![A matrix of capabilities and applications, with one capability expanded and two collapsed, whose cells count the relationships beneath them](../../../assets/screenshots/matrix.png)
+
+A collapsed parent stands for itself and everything beneath it. A cell with a dashed outline and a number holds relationships from beneath the parent: the number counts them and any the parent has itself. Select the cell to see which objects hold them. When you expand the parent, its row shows only its own relationships, and each of the others moves to the object that holds it.
+
+- Adding a relationship in a collapsed parent's cell relates the parent itself.
+- An object with several parents appears once, under the one nearest the top, so only that parent's numbers include it.
+- A name filter opens parents to show what it finds. A parent that stays collapsed still counts everything beneath it, including what the filter hides.
+- With the same hierarchy on both axes, relationships inside a collapsed parent gather where its row and column meet. The relationships that make the hierarchy are left out, unless you pick them under **Relationships to show**.
+
+You need to be able to edit diagrams to change the axes and relationships or save the view. While the model is read-only you can still do both, but you can't change relationships from the cells.
 
 ## Draw a hierarchy diagram
 

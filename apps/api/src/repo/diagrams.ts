@@ -1,5 +1,5 @@
 import {
-  CARD_HEIGHT, CARD_WIDTH, DEFAULT_DIAGRAM_SETTINGS, derivedRelationshipTypes, diagramSettings, drawnAsCard, drawsConnector, familyOf, isConnectorType, isKindOf, matrixCellOf, matrixOptions, shownMatrixOptions, type MatrixAxes, placeableTypeIds, type ConnectorLine, type ConnectorModel, type DiagramOp, type DiagramOpInput, type DiagramSettings,
+  CARD_HEIGHT, CARD_WIDTH, DEFAULT_DIAGRAM_SETTINGS, diagramSettings, drawnAsCard, drawsConnector, familyOf, isConnectorType, isKindOf, type MatrixCellQuery, type MatrixQuery, type MatrixSettings, placeableTypeIds, type ConnectorLine, type ConnectorModel, type DiagramOp, type DiagramOpInput, type DiagramSettings,
   type DiagramEdited, type DiagramQuery, type DiagramSort, type DiagramType, diagramOp, connectorChoices, type ResolvedConnector, withLineEnd, withLineLabel, withCardAttributes, withoutMember, withoutLinesTo,
   HIERARCHY_MAX_CARDS, hierarchicalRelationshipTypes, hierarchyPositions, hierarchyRootTypeIds, walkHierarchy, type HierarchyEnds, type HierarchyLinks, type HierarchyRequest,
   ACCESS, hasAccess, SUBJECT_MAX_CARDS, aroundBox, type NestedPlacement, boundarySize, centreWithin, drawnBoundary, insideBox,
@@ -9,6 +9,7 @@ import type { Ctx } from '../context.js';
 import { noticeAfterCommit, type Tx } from '../db.js';
 import { AppError, conflict, invalid, notFound } from '../errors.js';
 import { connectorModel, connectorObjectTypes, findLines } from './connectorLines.js';
+import { matrixModel, readMatrix, readMatrixCell } from './matrix.js';
 import { assertWorkspace, getObject, hierarchyChildren, toObject, toRelationship, typeNodes } from './model.js';
 import { closeFindingsForDiagram } from './reviews.js';
 import { like, Sql, typeChoiceWhere } from './sql.js';
@@ -27,18 +28,6 @@ async function checkDomain(tx: Tx, workspaceId: string, domainId: string | null 
   if (!rows[0]) throw invalid('That domain does not exist in this workspace', [{ field: 'domainId', message: 'Choose a domain from this workspace' }]);
 }
 
-/** Every relationship type that can join a matrix's axes, by name, with those read through a connector type last (2.18). */
-async function matrixModel(tx: Tx, axes: MatrixAxes) {
-  const cm = await connectorModel(tx);
-  const { rows } = await tx.query('SELECT id, name, inverse_name, source_type_id, target_type_id FROM app.relationship_types ORDER BY lower(name), id');
-  const stored = rows.map((r) => ({
-    id: r.id as string, name: r.name as string, inverseName: r.inverse_name as string,
-    sourceTypeId: r.source_type_id as string, targetTypeId: r.target_type_id as string, derived: false,
-  }));
-  const derived = derivedRelationshipTypes(cm).map(({ id, name, inverseName, sourceTypeId, targetTypeId }) => ({ id, name, inverseName, sourceTypeId, targetTypeId, derived: true }));
-  return { cm, options: matrixOptions(cm.objectTypes, [...stored, ...derived], axes) };
-}
-
 /** A matrix needs a type for each axis, and a catalogue one type, all within what the diagram type allows (3.14, 3.15). */
 async function viewSettings(tx: Tx, type: DiagramType & { name: string }, i: { matrix?: DiagramSettings['matrix']; catalogue?: DiagramSettings['catalogue'] | undefined }) {
   const nodes = await typeNodes(tx);
@@ -47,8 +36,12 @@ async function viewSettings(tx: Tx, type: DiagramType & { name: string }, i: { m
   if (type.renderer === 'matrix') {
     if (!i.matrix) throw refuse('matrix', 'Choose a type for each axis of the matrix');
     if (!permitted(i.matrix.rowTypeId) || !permitted(i.matrix.columnTypeId)) throw refuse('matrix', `${type.name} diagrams cannot show that object type`);
-    const joining = new Set((await matrixModel(tx, i.matrix)).options.map((o) => o.type.id));
+    const { options, hierarchies } = await matrixModel(tx, i.matrix);
+    const joining = new Set(options.map((o) => o.type.id));
     if (i.matrix.relationshipTypeIds.some((id) => !joining.has(id))) throw refuse('matrix', 'Choose relationships that join the two axes');
+    for (const [tree, axis] of [[i.matrix.rowTree, i.matrix.rowTypeId], [i.matrix.columnTree, i.matrix.columnTypeId]] as const) {
+      if (tree && !hierarchies(axis).has(tree.relationshipTypeId)) throw refuse('matrix', 'Choose a relationship that can make the axis a hierarchy');
+    }
     return { matrix: i.matrix };
   }
   if (type.renderer === 'catalogue') {
@@ -615,8 +608,8 @@ export async function applyOps(tx: Tx, ctx: Ctx, workspaceId: string, id: string
         // as it was is let through, so a metamodel changed since does not stop its filters being saved.
         const { matrix } = op.settings;
         const was = previous.matrix;
-        if (matrix && !(was && matrix.rowTypeId === was.rowTypeId && matrix.columnTypeId === was.columnTypeId
-          && JSON.stringify(matrix.relationshipTypeIds) === JSON.stringify(was.relationshipTypeIds))) {
+        const shape = (m: MatrixSettings) => JSON.stringify([m.rowTypeId, m.columnTypeId, m.relationshipTypeIds, m.rowTree?.relationshipTypeId, m.rowTree?.parentIsSource, m.columnTree?.relationshipTypeId, m.columnTree?.parentIsSource]);
+        if (matrix && !(was && shape(matrix) === shape(was))) {
           if (type.renderer !== 'matrix') throw invalid('This diagram is not a matrix');
           await viewSettings(tx, type, { matrix });
         }
@@ -808,57 +801,16 @@ export async function explodeConnector(tx: Tx, ctx: Ctx, workspaceId: string, id
   return { id: created.id, created: true };
 }
 
-// ---- Matrix (3.14)
+// ---- Matrix (3.14, 3.42), read in repo/matrix.ts
 
-export async function matrixForDiagram(tx: Tx, workspaceId: string, id: string, f: { rowOffset: number; columnOffset: number; limit: number; rowQ?: string | undefined; columnQ?: string | undefined }) {
-  const d = await diagramRow(tx, workspaceId, id);
-  const view = withDefaults(d.settings).matrix;
+async function matrixOf(tx: Tx, workspaceId: string, id: string) {
+  const view = withDefaults((await diagramRow(tx, workspaceId, id)).settings).matrix;
   if (!view) throw invalid('This diagram is not a matrix');
-  const nodes = await typeNodes(tx);
-  const axis = async (typeId: string, offset: number, q?: string) => {
-    const family = familyOf(nodes, typeId);
-    const like = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;
-    const { rows } = await tx.query(
-      `SELECT id, name, object_type_id FROM app.objects WHERE workspace_id = $1 AND object_type_id = ANY($2::uuid[]) AND ($5::text IS NULL OR name ILIKE $5)
-       ORDER BY lower(name), id LIMIT $3 OFFSET $4`,
-      [workspaceId, family, f.limit, offset, like],
-    );
-    const { rows: [{ count }] } = await tx.query(
-      'SELECT count(*)::int AS count FROM app.objects WHERE workspace_id = $1 AND object_type_id = ANY($2::uuid[]) AND ($3::text IS NULL OR name ILIKE $3)',
-      [workspaceId, family, like],
-    );
-    return { items: rows.map((r) => ({ id: r.id, name: r.name, objectTypeId: r.object_type_id })), total: count as number };
-  };
-  const rows = await axis(view.rowTypeId, f.rowOffset, f.rowQ);
-  const columns = await axis(view.columnTypeId, f.columnOffset, f.columnQ);
-  const { cm, options: joining } = await matrixModel(tx, view);
-  const options = shownMatrixOptions(joining, view.relationshipTypeIds);
-  const shown = (derived: boolean) => [...new Set(options.filter((o) => o.type.derived === derived).map((o) => o.type.id))];
-  const rowIds = rows.items.map((x) => x.id);
-  const columnIds = columns.items.map((x) => x.id);
-  const { rows: cells } = await tx.query(
-    `SELECT r.id, r.relationship_type_id, r.source_id, r.target_id FROM app.relationships r
-     WHERE r.relationship_type_id = ANY($1::uuid[])
-       AND ((r.source_id = ANY($2::uuid[]) AND r.target_id = ANY($3::uuid[])) OR (r.source_id = ANY($3::uuid[]) AND r.target_id = ANY($2::uuid[])))`,
-    [shown(false), rowIds, columnIds],
-  );
-  // Connector types read as one relationship between their ends (2.18). Their cells can be read, not made here.
-  const wanted = new Set(shown(true));
-  const lines = wanted.size ? (await findLines(tx, cm, workspaceId, { endIds: rowIds })).filter((l) => wanted.has(l.ownerTypeId)) : [];
-  const viaNames = new Map((await tx.query('SELECT id, name FROM app.objects WHERE id = ANY($1::uuid[])', [[...new Set(lines.map((l) => l.objectId))]])).rows.map((r) => [r.id, r.name]));
-  for (const l of lines) cells.push({ id: `derived:${l.id}`, relationship_type_id: l.ownerTypeId, source_id: l.sourceId, target_id: l.targetId, via_object_id: l.objectId, via_name: viaNames.get(l.objectId) });
-  const typesOf = (items: { id: string; objectTypeId: string }[]) => new Map(items.map((x) => [x.id, x.objectTypeId]));
-  const cellOf = matrixCellOf(nodes, view, typesOf(rows.items), typesOf(columns.items));
-  return {
-    rows, columns,
-    options: options.map(({ type: t, from }) => ({ relationshipTypeId: t.id, label: from === 'row' ? t.name : t.inverseName, from, ...(t.derived ? { derived: true } : {}) })),
-    cells: cells.flatMap((c) => {
-      const cell = cellOf(c.source_id, c.target_id);
-      const via = c.via_object_id ? { viaObjectId: c.via_object_id as string, viaName: c.via_name as string } : {};
-      return cell ? [{ relationshipId: c.id as string, relationshipTypeId: c.relationship_type_id as string, ...cell, ...via }] : [];
-    }),
-  };
+  return view;
 }
+export const matrixForDiagram = async (tx: Tx, workspaceId: string, id: string, q: MatrixQuery) => readMatrix(tx, workspaceId, await matrixOf(tx, workspaceId, id), q);
+/** The relationships gathered in one cell (3.42), each with the objects that hold it. */
+export const matrixCellForDiagram = async (tx: Tx, workspaceId: string, id: string, q: MatrixCellQuery) => readMatrixCell(tx, workspaceId, await matrixOf(tx, workspaceId, id), q);
 
 // ---- Subject diagrams (3.31 to 3.35)
 

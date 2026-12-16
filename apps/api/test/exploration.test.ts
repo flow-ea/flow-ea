@@ -1101,7 +1101,7 @@ describe('diagrams: show related, drill-down and other views', () => {
     expect((await read()).cells).toHaveLength(1);
     expect(changed.inverse[0].settings.matrix.relationshipTypeIds).toEqual([supports]);
 
-    const swapped = { rowTypeId: s.capability, columnTypeId: s.application, relationshipTypeIds: [], rowQ: 'Ca', columnQ: '' };
+    const swapped = { rowTypeId: s.capability, columnTypeId: s.application, relationshipTypeIds: [], rowQ: 'Ca', columnQ: '', rowTree: null, columnTree: null };
     ok(await change(swapped));
     expect((await read()).cells[0]).toMatchObject({ rowId: c.id, columnId: a.id });
     expect(ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/info`)).settings.matrix).toEqual(swapped);
@@ -1113,6 +1113,82 @@ describe('diagrams: show related, drill-down and other views', () => {
     expect((await s.admin.del(`${s.M}/relationship-types/${supports}`)).status).toBe(204);
     expect((await read()).options.map((o: any) => o.label)).toEqual(['realises']);
     ok(await change({ ...axes, relationshipTypeIds: [supports], rowQ: 'App' }));
+  });
+
+  it('3.42: a collapsed parent gathers what is beneath it, and gives it back when expanded', async () => {
+    const s = await setup('mh-');
+    const tree = { relationshipTypeId: s.broader, parentIsSource: true };
+    const body = (matrix: object) => ({ name: 'M', diagramTypeId: s.matrix, matrix: { rowTypeId: s.capability, columnTypeId: s.application, ...matrix } });
+    // Realises does not join a capability to a capability, so it cannot make a tree.
+    expect((await s.architect.post(`${s.W}/diagrams`, body({ rowTree: { ...tree, relationshipTypeId: s.realises } }))).status).toBe(422);
+    const d = ok(await s.architect.post(`${s.W}/diagrams`, body({ rowTree: tree })), 201);
+    const cap = async (name: string) => (await s.object(s.capability, name)).id as string;
+    const [finance, ledger, posting, sales] = [await cap('Finance'), await cap('Ledger'), await cap('Posting'), await cap('Sales')];
+    await s.relate(s.broader, finance, ledger);
+    await s.relate(s.broader, ledger, posting);
+    const app = (await s.object(s.application, 'ERP')).id as string;
+    const own = await s.relate(s.realises, app, finance);
+    const deep = await s.relate(s.realises, app, posting);
+    await s.relate(s.realises, app, ledger);
+    const read = async (more: object = {}) => ok(await s.viewer.post(`${s.W}/diagrams/${d.id}/matrix`, more));
+    const names = (m: any) => m.rows.items.map((r: any) => `${r.depth} ${r.name}`);
+
+    const closed = await read();
+    expect(names(closed)).toEqual(['0 Finance', '0 Sales']);
+    expect(closed.rows).toMatchObject({ total: 2, levels: 3 });
+    expect(closed.cells.map((c: any) => c.relationshipId)).toEqual([own]);
+    expect(closed.gathered).toEqual([{ rowId: finance, columnId: app, relationshipTypeId: s.realises, from: 'column', count: 2 }]);
+
+    const inside = ok(await s.viewer.post(`${s.W}/diagrams/${d.id}/matrix/cell`, { rowId: finance, columnId: app, rowCollapsed: true, columnCollapsed: false }));
+    expect(inside.total).toBe(2);
+    expect(inside.items.map((i: any) => i.row.name)).toEqual(['Ledger', 'Posting']);
+    expect(inside.items[1]).toMatchObject({ relationshipId: deep, from: 'column', column: { name: 'ERP' } });
+
+    // Open one level: Finance keeps only its own, and Ledger gathers Posting's.
+    const open = await read({ rowExpansion: { depth: 1 } });
+    expect(names(open)).toEqual(['0 Finance', '1 Ledger', '0 Sales']);
+    expect(open.gathered).toEqual([{ rowId: ledger, columnId: app, relationshipTypeId: s.realises, from: 'column', count: 1 }]);
+    const all = await read({ rowExpansion: { depth: 100 } });
+    expect(all.cells).toHaveLength(3);
+    expect(all.gathered).toEqual([]);
+    // A filter opens the way to what it finds, and what it hides stays counted in a collapsed parent.
+    expect(names(await read({ rowQ: 'posting' }))).toEqual(['0 Finance', '1 Ledger', '2 Posting']);
+    expect((await read({ rowQ: 'fin' })).gathered[0].count).toBe(2);
+
+    // What is open is saved, also on a read by address, and the tree outlives a change that stops the relationship making one.
+    ok(await s.architect.post(`${s.W}/diagrams/${d.id}/ops`, { ops: [{ op: 'update_settings', settings: { matrix: { ...body({}).matrix, rowTree: { ...tree, depth: 0, toggled: [finance] } } } }] }));
+    expect(names(ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/matrix`)))).toEqual(['0 Finance', '1 Ledger', '0 Sales']);
+    ok(await s.admin.patch(`${s.M}/relationship-types/${s.broader}`, { containment: false }));
+    expect((await read()).rows.items.map((r: any) => r.name)).toEqual(['Finance', 'Ledger', 'Posting', 'Sales']);
+    void sales;
+  });
+
+  it('3.42: the same hierarchy on both axes gathers where a parent meets itself, without the hierarchy itself', async () => {
+    const s = await setup('mi-');
+    const feeds = ok(await s.admin.post(`${s.M}/relationship-types`, { name: 'feeds', inverseName: 'is fed by', sourceTypeId: s.capability, targetTypeId: s.capability }), 201).id;
+    const tree = { relationshipTypeId: s.broader, parentIsSource: true };
+    const d = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'M', diagramTypeId: s.matrix, matrix: { rowTypeId: s.capability, columnTypeId: s.capability, rowTree: tree, columnTree: tree } }), 201);
+    const cap = async (name: string) => (await s.object(s.capability, name)).id as string;
+    const [a, a1, a2, b] = [await cap('A'), await cap('A1'), await cap('A2'), await cap('B')];
+    for (const child of [a1, a2]) await s.relate(s.broader, a, child);
+    await s.relate(feeds, a1, a2);
+    await s.relate(feeds, a2, b);
+    const m = ok(await s.viewer.post(`${s.W}/diagrams/${d.id}/matrix`, {}));
+    expect(m.options.map((o: any) => o.label)).toEqual(['feeds']);
+    expect(m.cells).toEqual([]);
+    const sorted = [...m.gathered].sort((x: any) => (x.columnId === a ? -1 : 1));
+    expect(sorted).toEqual([
+      { rowId: a, columnId: a, relationshipTypeId: feeds, from: 'row', count: 1 },
+      { rowId: a, columnId: b, relationshipTypeId: feeds, from: 'row', count: 1 },
+    ]);
+
+    // A share link reads the same cells, and nothing it cannot reach.
+    const link = ok(await s.architect.post(`${s.W}/diagrams/${d.id}/share-links`, { limitToDiagram: true, view: null }), 201);
+    const share = async (path: string, payload: object) => { const r = await t.app.inject({ method: 'POST', url: `/api/share/${link.token}/w/diagrams/${path}`, payload }); return { status: r.statusCode, body: JSON.parse(r.body) }; };
+    expect((await share(`${d.id}/matrix`, {})).body.gathered).toHaveLength(2);
+    expect((await share(`${d.id}/matrix/cell`, { rowId: a, columnId: b, rowCollapsed: true, columnCollapsed: false })).body.items[0]).toMatchObject({ row: { name: 'A2' }, column: { name: 'B' } });
+    const other = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'N', diagramTypeId: s.matrix, matrix: { rowTypeId: s.capability, columnTypeId: s.capability } }), 201);
+    expect((await share(`${other.id}/matrix`, {})).status).toBe(404);
   });
 
   it('3.15: a catalogue diagram keeps its type and columns, and is listed like any diagram', async () => {

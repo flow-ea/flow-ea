@@ -1055,9 +1055,9 @@ test('3.14: the axes, relationships and filters of a matrix change after it is m
   // Filters are this person's own until saved, and then open with the diagram.
   await page.getByLabel('Filter rows').fill(tag);
   await page.getByLabel('Filter columns').fill(tag);
-  await expect(page.getByRole('button', { name: 'Reset filters' })).toBeVisible();
-  await page.getByRole('button', { name: 'Save filters' }).click();
-  await expect(page.getByRole('button', { name: 'Save filters' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reset view' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save view' }).click();
+  await expect(page.getByRole('button', { name: 'Save view' })).toHaveCount(0);
   await page.reload();
   await expect(page.getByLabel('Filter rows')).toHaveValue(tag);
 
@@ -1088,6 +1088,53 @@ test('3.14: the axes, relationships and filters of a matrix change after it is m
   await page.getByLabel('Filter rows').fill(tag);
   await page.getByLabel('Filter columns').fill(tag);
   await expect(cell(`${tag} Cap`, `${tag} App`)).toHaveText('●');
+  await page.context().close();
+});
+
+test('3.42: a matrix rolls its relationships up to a collapsed parent', async ({ browser }) => {
+  const tag = `Mr${Date.now()}`;
+  const dt = (await s.admin.post(`${s.M}/diagram-types`, { name: `${tag} grid`, renderer: 'matrix', objectTypeIds: [s.types.application, extra.capability] })).id;
+  const broader = (await s.admin.get(s.M)).relationshipTypes.find((r: any) => r.name === 'is broader than').id;
+  const [parent, one, two] = [await object(extra.capability, `${tag} Finance`), await object(extra.capability, `${tag} Ledger`), await object(extra.capability, `${tag} Payroll`)];
+  await relate(broader, parent, one);
+  await relate(broader, parent, two);
+  const erp = await object(s.types.application, `${tag} ERP`);
+  await relate(rels.realises, erp, one);
+  await relate(rels.realises, erp, two);
+  const id = (await s.architect.post(`${s.W}/diagrams`, { name: `${tag} Map`, diagramTypeId: dt, matrix: { rowTypeId: extra.capability, columnTypeId: s.types.application, rowQ: `${tag} Fin`, columnQ: tag } })).id;
+  const page = await signIn(browser, 'architect', s);
+  await page.goto(`${WEB}/diagrams/${id}`);
+  const cell = (row: string) => page.locator('table.matrix').getByLabel(new RegExp(`^${tag} ${row} and ${tag} ERP:`));
+  await expect(cell('Finance')).toHaveText('');
+
+  await page.getByRole('button', { name: 'Axes and relationships' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Row hierarchy').selectOption({ label: 'Capability is broader than Capability' });
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Collapsed, the parent gathers both, and its cell says which objects hold them.
+  await expect(cell('Finance')).toHaveText('2');
+  await expect(cell('Ledger')).toHaveCount(0);
+  await cell('Finance').click();
+  await expect(dialog.getByRole('region', { name: 'Held beneath' }).getByRole('listitem')).toHaveCount(2);
+  await expect(dialog).toContainText(`${tag} Ledger is realised by ${tag} ERP`);
+  await dialog.getByRole('listitem').filter({ hasText: 'Payroll' }).getByRole('button', { name: 'Delete from the model' }).click();
+  await expect(dialog.getByRole('listitem')).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(cell('Finance')).toHaveText('1');
+
+  // Expanded, each object has its own, and the parent none. Saving keeps it open.
+  await page.getByRole('button', { name: `Expand ${tag} Finance` }).click();
+  await expect(cell('Finance')).toHaveText('');
+  await expect(cell('Ledger')).toHaveText('●');
+  await page.getByRole('button', { name: 'Save view' }).click();
+  await expect(page.getByRole('button', { name: 'Save view' })).toHaveCount(0);
+  await page.reload();
+  await expect(cell('Ledger')).toHaveText('●');
+  await page.getByLabel('Open rows').selectOption({ label: 'Top level only' });
+  await expect(cell('Ledger')).toHaveCount(0);
+  await expect(cell('Finance')).toHaveText('1');
   await page.context().close();
 });
 

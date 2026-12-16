@@ -37,7 +37,7 @@ try {
   const rel = async (name: string, a: string, b: string) => ok(await s.admin.post(`${s.M}/relationship-types`, { name, inverseName: `${name} (inverse)`, sourceTypeId: a, targetTypeId: b }), 201).id as string;
   const realises = await rel('realises', application, capability);
   const runsOn = await rel('runs on', application, technology);
-  await rel('is broader than', capability, capability);
+  const broader = await rel('is broader than', capability, capability);
   const integrates = await rel('integrates with', application, application);
   const deployedOn = await rel('deployed on', application, server);
   const dt = ok(await s.admin.post(`${s.M}/diagram-types`, { name: 'Landscape', objectTypeIds: [application, technology, capability, server] }), 201).id as string;
@@ -150,6 +150,16 @@ try {
   ok(await s.architect.post(`${s.W}/diagrams/${diagram}/ops`, { ops: placed.map((o: any, i: number) => ({ op: 'place_object', objectId: o.id, x: (i % 25) * 280, y: Math.floor(i / 25) * 160 })) }));
   const matrix = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'Grid', diagramTypeId: matrixType, matrix: { rowTypeId: application, columnTypeId: capability } }), 201).id as string;
 
+  // The same with capabilities as a tree, closed, so that each cell gathers everything beneath a top capability (3.42).
+  const rolledUp = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'Rolled up', diagramTypeId: matrixType, matrix: { rowTypeId: capability, columnTypeId: application, rowTree: { relationshipTypeId: broader, parentIsSource: true } } }), 201).id as string;
+  // The heaviest case: every application in a tree, by a relationship dense enough to put most of them beneath a few.
+  const largeTree = { relationshipTypeId: integrates, parentIsSource: true };
+  const large = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'Large tree', diagramTypeId: matrixType, matrix: { rowTypeId: application, columnTypeId: capability, rowTree: largeTree } }), 201).id as string;
+  const largeRead = ok(await s.viewer.get(`${s.W}/diagrams/${large}/matrix`));
+  console.log(`Large tree: ${largeRead.rows.total} top rows of ${largeRead.rows.levels} levels, ${largeRead.gathered.reduce((n: number, g: any) => n + g.count, 0)} relationships gathered on its first page`);
+  const rolled = ok(await s.viewer.get(`${s.W}/diagrams/${rolledUp}/matrix`));
+  console.log(`Rolled-up matrix: ${rolled.rows.total} rows of ${rolled.rows.levels} levels, ${rolled.gathered.reduce((n: number, g: any) => n + g.count, 0)} relationships gathered on its first page`);
+
   const q = (body: object) => s.viewer.post(`${s.W}/objects/query`, body);
   const checks: [string, () => Promise<{ status: number }>][] = [
     ['Catalogue: first page of a type', () => q({ objectTypeId: application, limit: 100 })],
@@ -180,6 +190,10 @@ try {
     ['Explorer: neighbours of the hub', () => s.viewer.get(`${s.W}/objects/${hubId}/neighbours`)],
     ['Diagram: open with 500 objects', () => s.viewer.get(`${s.W}/diagrams/${diagram}`)],
     ['Matrix: first page', () => s.viewer.get(`${s.W}/diagrams/${matrix}/matrix`)],
+    ['Matrix: hierarchy, closed', () => s.viewer.get(`${s.W}/diagrams/${rolledUp}/matrix`)],
+    ['Matrix: hierarchy, all open', () => s.viewer.post(`${s.W}/diagrams/${rolledUp}/matrix`, { rowExpansion: { depth: 100 } })],
+    ['Matrix: 60,000 objects in a tree', () => s.viewer.get(`${s.W}/diagrams/${large}/matrix`)],
+    ['Matrix: one gathered cell', () => s.viewer.post(`${s.W}/diagrams/${rolledUp}/matrix/cell`, { rowId: rolled.rows.items[0].id, columnId: rolled.columns.items[0].id, rowCollapsed: true, columnCollapsed: false })],
     ['Duplicate check while typing', () => s.viewer.get(`${s.W}/objects/duplicates?objectTypeId=${application}&name=Billing%20system%200`)],
     ['Create one object', () => s.architect.post(`${s.W}/objects`, { objectTypeId: technology, name: `New ${randomUUID()}` })],
     ['Create one relationship', async () => s.architect.post(`${s.W}/relationships`, { relationshipTypeId: runsOn, sourceId: ordinary, targetId: ok(await s.architect.post(`${s.W}/objects`, { objectTypeId: technology, name: `New ${randomUUID()}` }), 201).id })],
