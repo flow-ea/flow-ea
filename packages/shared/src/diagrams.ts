@@ -94,7 +94,7 @@ export const matrixView = z.object({
 export type MatrixSettings = z.infer<typeof matrixView>;
 
 /** A part of a matrix to read. An expansion left out is the one saved with the matrix. */
-export const matrixQuery = z.object({
+export const matrixRead = z.object({
   rowOffset: z.number().int().min(0).default(0),
   columnOffset: z.number().int().min(0).default(0),
   limit: z.number().int().min(1).max(100).default(40),
@@ -103,7 +103,7 @@ export const matrixQuery = z.object({
   rowExpansion: matrixExpansion.optional(),
   columnExpansion: matrixExpansion.optional(),
 }).strict();
-export type MatrixQuery = z.infer<typeof matrixQuery>;
+export type MatrixRead = z.infer<typeof matrixRead>;
 
 /** A cell whose gathered relationships are wanted one by one (3.42), and which of its ends are collapsed parents. */
 export const matrixCellQuery = z.object({ rowId: uuid, columnId: uuid, rowCollapsed: z.boolean(), columnCollapsed: z.boolean() }).strict();

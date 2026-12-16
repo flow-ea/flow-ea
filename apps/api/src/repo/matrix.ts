@@ -1,6 +1,6 @@
 import {
   derivedRelationshipTypes, familyOf, matrixCellOf, matrixForest, matrixHierarchies, matrixMembers, matrixOptions, matrixTreeItems, shownMatrixOptions,
-  type MatrixAxes, type MatrixCellQuery, type MatrixExpansion, type MatrixForest, type MatrixMember, type MatrixQuery, type MatrixSettings, type MatrixTree, type MatrixTreeItem,
+  type MatrixAxes, type MatrixCellQuery, type MatrixExpansion, type MatrixForest, type MatrixMember, type MatrixRead, type MatrixSettings, type MatrixTree, type MatrixTreeItem,
 } from '@flow-ea/shared';
 import type { Tx } from '../db.js';
 import { invalid } from '../errors.js';
@@ -127,7 +127,7 @@ async function namesOf(tx: Tx, ids: string[]): Promise<Map<string, string>> {
   return new Map((await tx.query('SELECT id, name FROM app.objects WHERE id = ANY($1::uuid[])', [[...new Set(ids)]])).rows.map((r) => [r.id as string, r.name as string]));
 }
 
-export async function readMatrix(tx: Tx, workspaceId: string, view: MatrixSettings, f: MatrixQuery) {
+export async function readMatrix(tx: Tx, workspaceId: string, view: MatrixSettings, f: MatrixRead) {
   const model = await matrixModel(tx, view);
   const axis = (typeId: string, tree: MatrixTree | null, expansion: MatrixExpansion | undefined, offset: number, q?: string) => {
     const family = familyOf(model.cm.objectTypes, typeId);

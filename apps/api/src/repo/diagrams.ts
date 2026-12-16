@@ -1,5 +1,5 @@
 import {
-  CARD_HEIGHT, CARD_WIDTH, DEFAULT_DIAGRAM_SETTINGS, diagramSettings, drawnAsCard, drawsConnector, familyOf, isConnectorType, isKindOf, type MatrixCellQuery, type MatrixQuery, type MatrixSettings, placeableTypeIds, type ConnectorLine, type ConnectorModel, type DiagramOp, type DiagramOpInput, type DiagramSettings,
+  CARD_HEIGHT, CARD_WIDTH, DEFAULT_DIAGRAM_SETTINGS, diagramSettings, drawnAsCard, drawsConnector, familyOf, isConnectorType, isKindOf, type MatrixCellQuery, type MatrixRead, type MatrixSettings, placeableTypeIds, type ConnectorLine, type ConnectorModel, type DiagramOp, type DiagramOpInput, type DiagramSettings,
   type DiagramEdited, type DiagramQuery, type DiagramSort, type DiagramType, diagramOp, connectorChoices, type ResolvedConnector, withLineEnd, withLineLabel, withCardAttributes, withoutMember, withoutLinesTo,
   HIERARCHY_MAX_CARDS, hierarchicalRelationshipTypes, hierarchyPositions, hierarchyRootTypeIds, walkHierarchy, type HierarchyEnds, type HierarchyLinks, type HierarchyRequest,
   ACCESS, hasAccess, SUBJECT_MAX_CARDS, aroundBox, type NestedPlacement, boundarySize, centreWithin, drawnBoundary, insideBox,
@@ -808,7 +808,7 @@ async function matrixOf(tx: Tx, workspaceId: string, id: string) {
   if (!view) throw invalid('This diagram is not a matrix');
   return view;
 }
-export const matrixForDiagram = async (tx: Tx, workspaceId: string, id: string, q: MatrixQuery) => readMatrix(tx, workspaceId, await matrixOf(tx, workspaceId, id), q);
+export const matrixForDiagram = async (tx: Tx, workspaceId: string, id: string, q: MatrixRead) => readMatrix(tx, workspaceId, await matrixOf(tx, workspaceId, id), q);
 /** The relationships gathered in one cell (3.42), each with the objects that hold it. */
 export const matrixCellForDiagram = async (tx: Tx, workspaceId: string, id: string, q: MatrixCellQuery) => readMatrixCell(tx, workspaceId, await matrixOf(tx, workspaceId, id), q);
 

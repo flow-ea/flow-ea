@@ -26,3 +26,10 @@
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
   cursor: zoom-in;
 }
+
+/* The event reference (18.13). */
+.message { margin-top: 1.25rem; }
+.message p { margin-bottom: 0.25rem; }
+.schema { margin-top: 0.25rem; }
+.schema .type { color: var(--sl-color-gray-3); }
+.schema details { margin-block: 0.25rem; }

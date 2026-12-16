@@ -1,0 +1,10 @@
+---
+// The fields every event has, from asyncapi.json (18.13).
+import { messagesNamed } from '../asyncapi';
+import Schema from './Schema.astro';
+
+const { item: _item, ...properties } = messagesNamed('object.created')[0]!.payload.properties;
+const { required } = messagesNamed('object.created')[0]!.payload;
+---
+
+<Schema schema={{ type: 'object', properties: { ...properties, type: { type: 'string', description: 'What happened, as listed below' }, workspaceId: { anyOf: [properties.workspaceId, { type: 'null' }], description: 'Null for metamodel events and a deleted workspace' } }, required }} />

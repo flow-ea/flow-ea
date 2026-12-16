@@ -1,0 +1,29 @@
+---
+// The fields of a JSON Schema from asyncapi.json, as nested lists (18.13).
+import { definition, describe, fieldsOf, type Json } from '../asyncapi';
+
+interface Props { schema: Json; seen?: string[] }
+const { schema, seen = [] } = Astro.props;
+const fields = fieldsOf(schema);
+/** Descriptions are Markdown for the API reference, and only ever hold `code`. */
+const parts = (text: string) => text.split('`').map((text, i) => ({ text, code: i % 2 === 1 }));
+---
+
+<ul class="schema">
+  {fields.map(([name, field, required]) => {
+    const { target, ref } = definition(field);
+    const nested = fieldsOf(target).length > 0 && !(ref && seen.includes(ref));
+    return (
+      <li>
+        <code>{name}</code> <span class="type">{describe(field)}{required ? '' : ', may be left out'}</span>
+        {(field.description ?? target.description) && <span>: {parts(field.description ?? target.description).map((p) => (p.code ? <code>{p.text}</code> : p.text))}</span>}
+        {nested && (
+          <details>
+            <summary>Fields of <code>{name}</code></summary>
+            <Astro.self schema={target} seen={ref ? [...seen, ref] : seen} />
+          </details>
+        )}
+      </li>
+    );
+  })}
+</ul>

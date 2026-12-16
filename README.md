@@ -101,7 +101,7 @@ To start again from an empty database, see `apps/docs/src/content/docs/operation
 | Path | Purpose |
 | --- | --- |
 | `packages/shared` | Metamodel schemas, attribute validation and roles, used by both the API and the web app |
-| `apps/api` | Fastify API, SQL migrations, and the publisher that sends outbox events to RedPanda |
+| `apps/api` | Fastify API, SQL migrations, and the publisher that sends outbox events to RedPanda. `apps/api/spec` describes the API and events, and generates the OpenAPI and AsyncAPI documents served at `/docs/openapi.json` and `/docs/asyncapi.json` |
 | `apps/web` | React web app |
 | `apps/docs` | The documentation site (Astro Starlight), served by the web container at `/docs`. `npm run dev` serves it at http://localhost:5173/docs/ |
 | `infra` | Postgres roles and the Keycloak realm |
