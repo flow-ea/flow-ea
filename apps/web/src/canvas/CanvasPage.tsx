@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, CARD_WIDTH, cardAttributesShown, isUnset, LEANIX_LINK_ATTRIBUTE, usesLeanix, canContain, connectorOf, containmentChoices, dataModelEnds, drawnAsCard, drawnParentId, familyOf, hiddenWithin, isConnectorType, isDrawnBoundary, withoutLinesTo, type DrawnLine, lineLabelOf, nestedLayout, placeableTypeIds, type Boundary, type ConnectorLine, type ContainmentChoice, type DiagramOpInput, type RelationshipType, type NestedPlacement, type Metamodel, type ObjectType } from '@flow-ea/shared';
+import { CARD_HEIGHT, CARD_WIDTH, calloutAttributeChoices, cardAttributesShown, isUnset, LEANIX_LINK_ATTRIBUTE, usesLeanix, canContain, connectorOf, containmentChoices, dataModelEnds, drawnAsCard, drawnParentId, familyOf, hiddenWithin, isConnectorType, isDrawnBoundary, withoutLinesTo, type DrawnLine, lineLabelOf, nestedLayout, placeableTypeIds, type Boundary, type ConnectorLine, type ContainmentChoice, type DiagramOpInput, type RelationshipType, type NestedPlacement, type Metamodel, type ObjectType } from '@flow-ea/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
   Background, BackgroundVariant, ConnectionMode, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, SelectionMode, useEdgesState, useKeyPress, useNodesState, useReactFlow,
@@ -36,6 +36,7 @@ import { BoundaryDetails, DiagramDetails, DrawnLineDetails, ObjectDetails, Relat
 import { BrowseObjectsDialog } from './BrowseObjectsDialog';
 import { align, distribute, gridBelow, gridLayout, layeredLayout, type AlignMode, type Positioned } from './layout';
 import { freeEndsOps } from './lineEnds';
+import { CalloutNode, type CalloutChoice, type CalloutFlowNode, type CalloutView } from './CalloutNode';
 import { CanvasActionsContext, ObjectNode, type CanvasActions, type ObjectFlowNode, type ObjectNodeData } from './ObjectNode';
 import { DRAG_NAME, DRAG_OBJECT, DRAG_TYPE, Palette } from './Palette';
 import { AddConnected } from './AddConnected';
@@ -49,8 +50,12 @@ import { ShareButton } from './ShareDialog';
 import type { PresenceState } from '@flow-ea/shared';
 import { tr } from '../i18n';
 
-const nodeTypes = { object: ObjectNode, boundary: BoundaryNode };
-type CanvasNode = ObjectFlowNode | BoundaryFlowNode;
+const nodeTypes = { object: ObjectNode, boundary: BoundaryNode, callout: CalloutNode };
+type CanvasNode = ObjectFlowNode | BoundaryFlowNode | CalloutFlowNode;
+/** Shared by every card without callouts, so that those cards do not re-render when another's change (3.43). */
+const NO_CALLOUTS: CalloutView[] = [];
+/** An attribute's value as a card or callout writes it, with a dash where there is none. */
+const attributeText = (v: unknown) => (isUnset(v) ? '–' : Array.isArray(v) ? v.join(', ') : v === true ? tr('Yes') : v === false ? tr('No') : String(v));
 const isObjectNode = (n: CanvasNode): n is ObjectFlowNode => n.type === 'object';
 const edgeTypes = { relationship: RelationshipEdge };
 /** A connector's lines between two cards are drawn as one edge with this id prefix (3.24). */
@@ -140,16 +145,14 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
     if (hit && hit.theme === theme && hit.chosen === chosenKey) return hit.data;
     const status = type.statuses.find((s) => s.id === o.statusId) ?? null;
     // The attributes chosen for this card on this diagram, or its first two (3.41). A chosen one with no value still shows.
-    const details = cardAttributesShown(type.attributes, o.attributes, chosen).map((a) => {
-      const v = o.attributes[a.key];
-      const text = isUnset(v) ? '–' : Array.isArray(v) ? v.join(', ') : v === true ? tr('Yes') : v === false ? tr('No') : String(v);
-      return `${a.name}: ${text}`;
-    });
+    const details = cardAttributesShown(type.attributes, o.attributes, chosen).map((a) => `${a.name}: ${attributeText(o.attributes[a.key])}`);
+    const calloutChoices: CalloutChoice[] = calloutAttributeChoices(type.attributes).map((a) => ({ key: a.key, name: a.name, value: attributeText(o.attributes[a.key]) }));
     const data: ObjectNodeData = {
       object: o, type, status, details, chosenAttributes: chosen ? [...chosen] : null, colour: colourOf(type),
       leanixUrl: usesLeanix(metamodel) && !shared ? safeUrl(o.attributes[LEANIX_LINK_ATTRIBUTE.key]) : null,
       statusColour: status ? legibleColour(status.colour, panelBackground) : null,
       container: false, nested: false, minWidth: 120, minHeight: 60, expand: null, boundary: null, locked: false,
+      callouts: NO_CALLOUTS, calloutChoices, calloutsShown: false,
     };
     cardCache.current.set(o, { theme, chosen: chosenKey, data });
     return data;
@@ -202,6 +205,38 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
   /** The subject and its children stay on the diagram while they are (3.32). */
   const isLocked = useCallback((id: string) => id === subjectInfo?.id || !!subjectInfo?.children.has(id), [subjectInfo]);
 
+  /**
+   * Each card's callouts, as they read now (3.43). One whose attribute has left the object's type, or
+   * can no longer be shown, is left out, and so is every one on a share link, whose settings hold none.
+   */
+  const calloutsByObject = useMemo(() => {
+    const by = new Map<string, CalloutView[]>();
+    for (const [id, c] of Object.entries(settings.callouts ?? {})) {
+      const o = d.objects.get(c.objectId);
+      const type = o && metamodel.objectTypes.find((t) => t.id === o.objectTypeId);
+      if (!o || !type) continue;
+      let view: CalloutView;
+      if (c.attribute !== undefined) {
+        const a = calloutAttributeChoices(type.attributes).find((x) => x.key === c.attribute);
+        if (!a) continue;
+        view = { id, label: a.name, value: attributeText(o.attributes[a.key]), attribute: a.key };
+      } else {
+        view = { id, label: tr('Note'), value: c.text ?? '', text: c.text };
+      }
+      by.set(c.objectId, [...(by.get(c.objectId) ?? []), view]);
+    }
+    return by;
+  }, [settings.callouts, d.objects, metamodel]);
+
+  // Cards whose callouts this person has showing (3.43). Hidden until wanted, and never saved, so it changes nothing for others.
+  const [shownCallouts, setShownCallouts] = useState<ReadonlySet<string>>(() => new Set());
+  const showCallouts = useCallback((objectId: string, show: boolean) => setShownCallouts((now) => {
+    if (now.has(objectId) === show) return now;
+    const next = new Set(now);
+    if (show) next.add(objectId); else next.delete(objectId);
+    return next;
+  }), []);
+
   // Cards dropped or resized whose new place is not saved yet. A reload meanwhile must not put them back.
   const settling = useRef(new Set<string>());
 
@@ -223,6 +258,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
           data: { boundary: b, canEdit, ruleLabel },
         });
       }
+      const cardSizes = new Map<string, { width: number; height: number; name: string; choices: CalloutChoice[] }>();
       const nestedIds = nesting ? new Set([...nesting.values()].flatMap((n) => (n.parentId ? [n.parentId] : []))) : new Set<string>();
       const entries = nesting ? [...nesting.keys()] : [...d.layout.elements.keys()];
       for (const id of entries) {
@@ -246,6 +282,9 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
           ? { expanded: settings.showContainment && placedKids > 0 && !settings.collapsed.includes(id), count: children }
           : null;
         const shown = nesting?.get(id);
+        const callouts = calloutsByObject.get(id) ?? NO_CALLOUTS;
+        const calloutsShown = shownCallouts.has(id);
+        cardSizes.set(id, { width: e.width, height: e.height, name: o.name, choices: base.calloutChoices });
         const minWidth = shown?.minWidth ?? 120;
         const minHeight = shown?.minHeight ?? 60;
         const p = byId.get(id) as ObjectFlowNode | undefined;
@@ -253,11 +292,11 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
         if (p && (p.dragging || settling.current.has(id))) { next.push(p); continue; }
         const sameExpand = p?.data.expand?.expanded === expand?.expanded && p?.data.expand?.count === expand?.count;
         if (p && p.data.object === o && p.data.status === base.status && p.data.details === base.details && p.data.colour === base.colour && sameExpand && p.data.minWidth === minWidth && p.data.minHeight === minHeight && p.data.container === hasChildren && p.data.nested === !!parentId
-          && p.data.boundary === boundary && p.data.locked === locked && p.data.asConnector === asConnector
+          && p.data.boundary === boundary && p.data.locked === locked && p.data.asConnector === asConnector && p.data.callouts === callouts && p.data.calloutChoices === base.calloutChoices && p.data.calloutsShown === calloutsShown
           && p.parentId === (parentId ?? undefined) && p.position.x === e.x && p.position.y === e.y && p.width === e.width && p.height === e.height) {
           next.push(p);
         } else {
-          const data: ObjectNodeData = { ...base, container: hasChildren, nested: !!parentId, minWidth, minHeight, expand, boundary, locked, asConnector };
+          const data: ObjectNodeData = { ...base, container: hasChildren, nested: !!parentId, minWidth, minHeight, expand, boundary, locked, asConnector, callouts, calloutsShown };
           const { parentId: _old, ...rest } = (p ?? { selected: false }) as Partial<ObjectFlowNode>;
           next.push({
             ...rest, id, type: 'object', data, position: { x: e.x, y: e.y }, width: e.width, height: e.height, ...(parentId ? { parentId } : {}),
@@ -265,9 +304,28 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
           } as ObjectFlowNode);
         }
       }
+      // Callouts come after the cards, since React Flow needs a parent before its children (3.43).
+      // A callout on a card that is not drawn, being hidden inside another or off the diagram, is not drawn either.
+      for (const [objectId, views] of calloutsByObject) {
+        const card = cardSizes.get(objectId);
+        if (!card || !shownCallouts.has(objectId)) continue;
+        for (const view of views) {
+          const c = settings.callouts[view.id]!;
+          const p = byId.get(view.id) as CalloutFlowNode | undefined;
+          if (p && (p.dragging || settling.current.has(view.id))) { next.push(p); continue; }
+          if (p && p.data.view === view && p.data.choices === card.choices && p.data.canEdit === canEdit && p.data.card.width === card.width && p.data.card.height === card.height
+            && p.position.x === c.dx && p.position.y === c.dy && p.parentId === objectId) { next.push(p); continue; }
+          next.push({
+            ...(p ?? { selected: false }), id: view.id, type: 'callout', parentId: objectId, position: { x: c.dx, y: c.dy },
+            draggable: canEdit, connectable: false, deletable: false,
+            ariaLabel: tr('Callout on {{name}}: {{label}}, {{value}}', { name: card.name, label: view.label, value: view.value }),
+            data: { view, choices: card.choices, objectName: card.name, card: { width: card.width, height: card.height }, canEdit },
+          });
+        }
+      }
       return next;
     });
-  }, [d.layout.elements, d.objects, d.drill, cardData, setNodes, nesting, settings.boundaries, settings.showContainment, settings.collapsed, settings.hierarchy, settings.cardAttributes, placedChildren, nestTick, canEdit, diagramId, metamodel, subjectInfo, subjectId, boundaryData, isLocked]);
+  }, [d.layout.elements, d.objects, d.drill, cardData, setNodes, nesting, settings.boundaries, settings.showContainment, settings.collapsed, settings.hierarchy, settings.cardAttributes, settings.callouts, calloutsByObject, shownCallouts, placedChildren, nestTick, canEdit, diagramId, metamodel, subjectInfo, subjectId, boundaryData, isLocked]);
 
   // Membership of a ruled lane or boundary comes from the model, so objects go where it says (3.13).
   const typeOfId = useCallback((id: string) => metamodel.objectTypes.find((t) => t.id === id), [metamodel]);
@@ -480,6 +538,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
   const selectedNodes = useMemo(() => nodes.filter((n): n is ObjectFlowNode => isObjectNode(n) && !!n.selected), [nodes]);
   const selectedKey = selectedNodes.map((n) => n.id).join();
   useEffect(() => { sharePresence({ selection: selectedKey ? selectedKey.split(',') : [] }); }, [selectedKey, sharePresence]);
+  const selectedCallouts = useMemo(() => nodes.filter((n) => n.type === 'callout' && n.selected).map((n) => n.id), [nodes]);
   const selectedBoundary = useMemo(() => nodes.find((n): n is BoundaryFlowNode => n.type === 'boundary' && !!n.selected), [nodes]);
   const selectedEdges = useMemo(() => edges.filter((e) => e.selected), [edges]);
   // React Flow lifts a selected node above the rest. A selected boundary stays where it was, beneath
@@ -506,8 +565,15 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
     const movedWithin = new Set<string>();
     let boundaries = layoutRef.current.settings.boundaries;
     const movedBoundaries: string[] = [];
+    // A callout keeps its place from its card's corner, so moving it is one op of its own (3.43).
+    const calloutOps: DiagramOpInput[] = [];
     for (const n of nodesRef.current) {
       if (n.dragging) return; // Still moving, so the end of the drag will save it.
+      if (n.type === 'callout') {
+        const c = layoutRef.current.settings.callouts?.[n.id];
+        if (c && (c.dx !== n.position.x || c.dy !== n.position.y)) calloutOps.push({ op: 'set_callout', id: n.id, callout: { ...c, dx: n.position.x, dy: n.position.y } });
+        continue;
+      }
       if (n.type === 'boundary') {
         const b = boundaries.find((x) => x.id === n.id);
         const w = n.width ?? b?.width ?? 0;
@@ -561,6 +627,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
     if (boundaries !== layoutRef.current.settings.boundaries || nested !== layoutRef.current.settings.nested) {
       ops.push({ op: 'update_settings', settings: { boundaries, nested } });
     }
+    ops.push(...calloutOps);
     if (ops.length) void d.send(ops);
     settling.current.clear();
   }, [d.send]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -942,6 +1009,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
       if ((key === 'delete' || key === 'backspace') && canEdit) {
         e.preventDefault();
         if (selectedBoundary) void d.send([removingBoundary(selectedBoundary.id)]);
+        if (selectedCallouts.length) void d.send(selectedCallouts.map((id) => ({ op: 'set_callout', id, callout: null })));
         removeSelected(selectedNodes.map((n) => n.id), selectedEdges.map((x) => x.id));
         return;
       }
@@ -953,7 +1021,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canEdit, canModel, d.undo, d.redo, duplicateSelected, flow, selectedNodes, selectedEdges, selectedBoundary, removeSelected, setShowAll, hotkeyType, d.layout.settings.boundaries]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canEdit, canModel, d.undo, d.redo, duplicateSelected, flow, selectedNodes, selectedEdges, selectedBoundary, selectedCallouts, removeSelected, setShowAll, hotkeyType, d.layout.settings.boundaries]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const actions: CanvasActions = useMemo(() => ({
     canEdit,
@@ -982,6 +1050,27 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
     },
     setLineLabel: (line, position) => { if (canEdit) void d.send([{ op: 'set_line_label', line, position }]); },
     setCardAttributes: (objectId, keys) => { if (canEdit) void d.send([{ op: 'set_card_attributes', objectId, keys }]); },
+    // A new callout goes to the right of its card, below any others it has, and can be dragged from there (3.43).
+    addCallout: (objectId, content) => {
+      if (!canEdit) return;
+      const card = flow.getNode(objectId);
+      const width = card?.width ?? card?.measured?.width ?? CARD_WIDTH;
+      const others = Object.values(layoutRef.current.settings.callouts ?? {}).filter((c) => c.objectId === objectId).length;
+      // A card's callouts show once one is added, so the new one can be seen.
+      showCallouts(objectId, true);
+      void d.send([{ op: 'set_callout', id: crypto.randomUUID(), callout: { objectId, ...content, dx: width + 60, dy: others * 60 } }]);
+    },
+    toggleCallouts: (objectId) => setShownCallouts((now) => {
+      const next = new Set(now);
+      if (!next.delete(objectId)) next.add(objectId);
+      return next;
+    }),
+    updateCallout: (id, content) => {
+      const c = layoutRef.current.settings.callouts?.[id];
+      if (!c || !canEdit) return;
+      void d.send([{ op: 'set_callout', id, callout: { objectId: c.objectId, dx: c.dx, dy: c.dy, ...content } }]);
+    },
+    removeCallout: (id) => { if (canEdit) void d.send([{ op: 'set_callout', id, callout: null }]); },
     renameLine: (line, text) => {
       setRenamingLine(null);
       if (line.startsWith(DRAWN_EDGE)) {
@@ -1063,7 +1152,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
       })();
     },
     openDiagram: (id) => navigate(`/diagrams/${id}`, { state: { from: diagramId } }),
-  }), [canEdit, canModel, removeSelected, d.objects, d.relationships, W, d.rememberObject, d.drill, diagramId, navigate, diagramType, metamodel, d.subject, snap, shared, drawAsCard, drawAsConnector]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [canEdit, canModel, removeSelected, d.objects, d.relationships, W, d.rememberObject, d.drill, diagramId, navigate, diagramType, metamodel, d.subject, snap, shared, drawAsCard, drawAsConnector, showCallouts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const placedTypes = useMemo(() => {
     const m = new Map<string, string>();

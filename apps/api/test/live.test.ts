@@ -283,6 +283,22 @@ describe('share links (11.1, 11.2, 11.5, 11.6)', () => {
     live.socket.close();
   });
 
+  it('3.43 and 11.1: a share link shows no callouts, as loaded or as they change', async () => {
+    const s = await shared('s342-');
+    const live = await open(`${s.S}/w/diagrams/${s.d}/live`);
+    await live.next('ready');
+    const callout = { objectId: s.o, text: 'Retire in Q3', dx: 280, dy: 0 };
+    ok(await s.architect.post(`${s.W}/diagrams/${s.d}/ops`, { ops: [
+      { op: 'set_callout', id: crypto.randomUUID(), callout },
+      { op: 'update_settings', settings: { legend: true, callouts: { [crypto.randomUUID()]: callout } } },
+    ] }));
+    expect((await live.next('ops')).ops).toEqual([{ op: 'update_settings', settings: { legend: true } }]);
+    expect(ok(await s.get(`${s.S}/w/diagrams/${s.d}`)).diagram.settings.callouts).toEqual({});
+    // Settings given whole replace the callouts as well.
+    expect(Object.keys(ok(await s.architect.get(`${s.W}/diagrams/${s.d}`)).diagram.settings.callouts)).toHaveLength(1);
+    live.socket.close();
+  });
+
   it('11.1: a catalogue diagram shares only its own type and columns', async () => {
     const s = await setup('s8-');
     ok(await s.admin.post(`${s.M}/object-types/${s.app}/attributes`, { name: 'Owner', type: 'text' }), 201);

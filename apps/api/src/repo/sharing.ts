@@ -21,6 +21,25 @@ const toLink = (r: any): ShareLink => ({
   createdBy: r.created_by, createdByName: r.created_by_name ?? null, createdAt: r.created_at,
 });
 
+/**
+ * Callouts are not shown on a share link (3.43): they carry attribute values and notes, which are
+ * object details. These leave them out of a diagram's settings, and of the changes sent live.
+ */
+export function settingsForShare<S extends { callouts?: unknown }>(settings: S): S {
+  return { ...settings, callouts: {} };
+}
+export function opsForShare(ops: unknown[]): unknown[] {
+  return ops.flatMap((op) => {
+    const o = op as { op?: string; settings?: Record<string, unknown> };
+    if (o.op === 'set_callout') return [];
+    if (o.op === 'update_settings' && o.settings && 'callouts' in o.settings) {
+      const { callouts: _hidden, ...settings } = o.settings;
+      return [{ ...o, settings }];
+    }
+    return [op];
+  });
+}
+
 /** What the change log keeps of a link. Never the token or its hash. */
 const historyOf = (l: ShareLink) => ({ diagramId: l.diagramId, limitToDiagram: l.limitToDiagram });
 
