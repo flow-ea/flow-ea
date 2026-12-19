@@ -119,9 +119,11 @@ A new callout appears to the right of the card. Drag it wherever it reads best: 
 
 Callouts are hidden until you want them. A card with callouts shows how many on its top right corner: choose the count to show that card's callouts, and choose it again to hide them. Showing or hiding them is your own view. It isn't saved and doesn't change what others see. A callout you add shows straight away.
 
+![Legacy ERP's card with two callouts showing: its Criticality, and a note about retiring it](../../../assets/screenshots/callouts.png)
+
 To change what a callout shows, select it and choose **Edit** from its toolbar. To delete it, choose **Delete**, or press **Delete**.
 
-Callouts belong to that card on that diagram only. Others see them straight away, and **Undo** reverses adding, moving, changing or deleting one. If the attribute a callout shows is removed from the metamodel, the callout disappears. If you take the card off the diagram, its callouts are kept for when you put it back. Share links never show callouts. You need to be able to edit the diagram to add, change or delete callouts. Viewers can show and hide them but can't change them.
+Callouts belong to that card on that diagram only. Changes reach others straight away, wherever they have that card's callouts showing, and **Undo** reverses adding, moving, changing or deleting one. If the attribute a callout shows is removed from the metamodel, the callout disappears. If you take the card off the diagram, its callouts are kept for when you put it back. Share links never show callouts. You need to be able to edit the diagram to add, change or delete callouts. Viewers can show and hide them but can't change them.
 
 ## Draw a relationship
 

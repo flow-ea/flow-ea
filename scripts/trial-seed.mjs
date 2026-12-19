@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 // Fills a trial instance with the Acme organisation from trial/acme.json, through the API as people
 // would, so every rule, the history and the events apply. Run by `npm run trial` once the API is up.
 // It refuses an API that is not on the in-memory database, so it can never write into a real stack.
@@ -137,6 +138,14 @@ for (const d of data.diagrams) {
   const ops = d.rows.flatMap((row, y) => row.map((name, x) => ({
     op: 'place_object', objectId: objectId(name), x: 40 + (x + (widest - row.length) / 2) * 280, y: 40 + y * 200,
   })));
+  // Callouts (3.43) name their card's object, and either one of its attributes or a note.
+  for (const c of d.callouts ?? []) {
+    const type = byName(mm.objectTypes, data.objects.find((o) => o.name === c.object).type, 'object type');
+    ops.push({
+      op: 'set_callout', id: randomUUID(),
+      callout: { objectId: objectId(c.object), ...(c.attribute ? { attribute: byName(type.attributes, c.attribute, 'attribute').key } : { text: c.note }), dx: c.dx, dy: c.dy },
+    });
+  }
   await call(admin, 'POST', `${W}/diagrams/${diagram.id}/ops`, { ops });
 }
 

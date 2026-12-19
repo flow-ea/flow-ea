@@ -106,6 +106,10 @@
         ["Order Hub", "Billing Engine", "Finance Ledger", "Legacy ERP"],
         ["Warehouse Manager", "Shipping Gateway"],
         ["Kubernetes", "Node.js 22", "Java 21", "Java 8", "PostgreSQL 16", "Oracle Database 11g"]
+      ],
+      "callouts": [
+        { "object": "Legacy ERP", "attribute": "Criticality", "dx": 260, "dy": -10 },
+        { "object": "Legacy ERP", "note": "Retire once Finance Ledger takes over invoicing in Q3", "dx": 260, "dy": 60 }
       ]
     },
     {

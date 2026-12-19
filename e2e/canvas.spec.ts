@@ -1690,3 +1690,104 @@ test('3.4: Add existing shows a type that holds its own kind as a tree, as the c
   await expect(card(page, 'Tree child')).toBeVisible();
   await page.context().close();
 });
+
+test('3.43: callouts are added from a card\'s toolbar, shown and hidden by its count, moved with it, changed, deleted and never shared', async ({ browser }) => {
+  const app = await object(s.types.application, 'Callout CRM');
+  const d = await newDiagram('Callouts');
+  await s.architect.post(`${s.W}/diagrams/${d}/ops`, { ops: [{ op: 'place_object', objectId: app, x: 0, y: 0 }] });
+  const callouts = async () => Object.values((await s.viewer.get(`${s.W}/diagrams/${d}`)).diagram.settings.callouts) as any[];
+  const page = await signIn(browser, 'architect', s);
+  await page.goto(`${WEB}/diagrams/${d}`);
+  const crm = card(page, 'Callout CRM');
+  await expect(crm).toBeVisible();
+  const shown = page.locator('.react-flow__node-callout');
+
+  // An attribute, from Callout in the card's toolbar.
+  await crm.click();
+  await page.getByRole('button', { name: 'Callout', exact: true }).click();
+  let form = page.getByRole('form', { name: 'Add a callout to Callout CRM' });
+  await form.getByLabel('Criticality').check();
+  await form.getByRole('button', { name: 'Add callout' }).click();
+  await saved(page);
+  await expect(shown).toHaveCount(1);
+  await expect(shown.first()).toContainText('Criticality');
+
+  // A note, kept on the diagram and not in the object.
+  await crm.click();
+  await page.getByRole('button', { name: 'Callout', exact: true }).click();
+  form = page.getByRole('form', { name: 'Add a callout to Callout CRM' });
+  await form.getByRole('button', { name: 'Note' }).click();
+  await form.getByLabel('Note').fill('Retire in Q3');
+  await form.getByRole('button', { name: 'Add callout' }).click();
+  await saved(page);
+  await expect(shown).toHaveCount(2);
+  expect(await callouts()).toEqual(expect.arrayContaining([expect.objectContaining({ objectId: app, text: 'Retire in Q3' })]));
+  expect(JSON.stringify(await s.viewer.get(`${s.W}/objects/${app}`))).not.toContain('Retire');
+
+  // The count shows and hides them, and is the only other control: it adds nothing.
+  const count = page.getByRole('button', { name: '2 callouts on Callout CRM' });
+  await expect(count).toHaveAttribute('aria-pressed', 'true');
+  await count.click();
+  await expect(shown).toHaveCount(0);
+  await expect(count).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Add callout' })).toHaveCount(0);
+  await count.click();
+  await expect(shown).toHaveCount(2);
+
+  // Dragged, it keeps its place from the card, so it moves with the card.
+  const note = shown.filter({ hasText: 'Retire in Q3' });
+  const n = (await note.boundingBox())!;
+  const dx0 = (await callouts()).find((c) => c.text)!.dx;
+  await page.mouse.move(n.x + n.width / 2, n.y + n.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(n.x + n.width / 2 + 2, n.y + n.height / 2);
+  await page.mouse.move(n.x + n.width / 2 + 120, n.y + n.height / 2 + 80, { steps: 6 });
+  await page.mouse.up();
+  await saved(page);
+  await expect.poll(async () => (await callouts()).find((c) => c.text)!.dx).toBeGreaterThan(dx0 + 60);
+  const before = (await note.boundingBox())!;
+  await dragBy(page, 'Callout CRM', 0, 200);
+  await saved(page);
+  await expect.poll(async () => (await note.boundingBox())!.y).toBeGreaterThan(before.y + 100);
+
+  // Changed and deleted from its own toolbar and the Delete key, and Undo brings it back.
+  await note.click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const change = page.getByRole('form', { name: 'Change a callout on Callout CRM' });
+  await change.getByLabel('Note').fill('Keep for now');
+  await change.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+  const kept = shown.filter({ hasText: 'Keep for now' });
+  await expect(kept).toHaveCount(1);
+  await kept.click();
+  await page.keyboard.press('Delete');
+  await saved(page);
+  await expect(shown).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await saved(page);
+  await expect(shown).toHaveCount(2);
+  expect(await callouts()).toHaveLength(2);
+
+  // A Viewer shows and hides them, and cannot add or change any.
+  const viewer = await signIn(browser, 'viewer', s);
+  await viewer.goto(`${WEB}/diagrams/${d}`);
+  await expect(card(viewer, 'Callout CRM')).toBeVisible();
+  await expect(viewer.locator('.react-flow__node-callout')).toHaveCount(0);
+  await viewer.getByRole('button', { name: '2 callouts on Callout CRM' }).click();
+  await expect(viewer.locator('.react-flow__node-callout')).toHaveCount(2);
+  await card(viewer, 'Callout CRM').click();
+  await expect(viewer.getByRole('button', { name: 'Callout', exact: true })).toHaveCount(0);
+  await viewer.locator('.react-flow__node-callout').first().click();
+  await expect(viewer.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+  await viewer.context().close();
+
+  // A share link shows neither callouts nor their count.
+  const { token } = await s.architect.post(`${s.W}/diagrams/${d}/share-links`, { limitToDiagram: true });
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(`${WEB}/s/${token}`);
+  await expect(card(visitor, 'Callout CRM')).toBeVisible();
+  await expect(visitor.getByRole('button', { name: /callouts on/ })).toHaveCount(0);
+  await expect(visitor.locator('.react-flow__node-callout')).toHaveCount(0);
+  await visitor.context().close();
+  await page.context().close();
+});
