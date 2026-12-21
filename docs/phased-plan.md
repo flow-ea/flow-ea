@@ -18,6 +18,7 @@ This plan sequences `docs/requirements.md` against the components in `docs/archi
 | Next: Joining | Stages 1 and 3 built, with the gaps in their notes | Stage 2. Trying stage 3 with a real Entra ID. Trying stage 1 on the server, whose Keycloak needs the `flow-ea-admin` client added by hand. The defaults listed under the phase are still to confirm |
 | Next: Governance tasks | Built, with the gaps in its notes | Trying with a real model, and evaluating the built-in templates. The defaults listed under the phase are still to confirm |
 | Next: Matrices | Steps 1 and 3 built | Steps 2 and 4 to 6, listed as actions under the phase. New stories are needed for most of them |
+| Next: External database | Planned | Everything, listed as actions under the phase. Its story is still to write |
 | Later: Reviews against sources | Built, with the gaps in its notes | Trying with real sources (GitHub, Confluence, ServiceNow) and a real model, and the evaluations of the built-in templates. The health overview (4.9) waits for phase 5b, and a catalogue filter for open findings is not built |
 | Later: Internationalisation | Built, with the gaps in its notes | A native speaker's reading of the French and Polish text. Server messages stay in English, by decision |
 
@@ -783,6 +784,40 @@ Where an axis's objects form a hierarchy, such as capabilities, its parents can 
 
 **Exit:** on an imported model, an architect can narrow a matrix to one domain, collapse capabilities to their top level and expand the one of interest, see which capabilities no application supports, fill in what is missing with its attributes, and share or export the result.
 
+## Next: External database
+
+**Stories:** none yet. Touches N6 (TLS to the database) and N17 (backups)
+
+Added 2026-12-21 at the product owner's request. An installation chooses where Postgres runs: in the Compose stack, as today and still the default, or on a server of its own, such as Amazon RDS, Azure Database for PostgreSQL, Google Cloud SQL or a company's own Postgres. It is a choice in `.env`, not a replacement, and an installation that keeps the bundled database changes nothing on upgrade. Write the story, or extend N17, before building.
+
+**What already allows it.** The API reads only connection strings (`DATABASE_URL`, `DATABASE_WORKER_URL`, `DATABASE_OWNER_URL`). The migrations use row-level security, `SECURITY DEFINER` functions, grants and an advisory lock, with no extensions, `LISTEN`/`NOTIFY` or `ALTER SYSTEM`, so they need no superuser. Keycloak keeps its own schema in the same database and connects by JDBC URL.
+
+**What stands in the way**
+- Both Compose files name the host `postgres:5432` in every URL, and `keycloak`, `migrate`, `api` and `backup` depend on the `postgres` service.
+- The roles and schemas are made by `infra/postgres/01-init.sh`, which only the Postgres image runs, when its volume is first created.
+- Managed databases usually require TLS, and nothing sets it for the API or Keycloak.
+- `scripts/backup.sh` and `scripts/restore.sh` run `pg_dump` and `pg_restore` inside the `postgres` container, as the superuser `postgres`.
+- The operations pages, and the upgrade steps in `CLAUDE.md`, assume the database is a container.
+
+**Actions**
+- [ ] Build each URL from `DATABASE_HOST` and `DATABASE_PORT`, defaulting to `postgres` and `5432`, so the bundled database is unchanged.
+- [ ] Add `DATABASE_URL_OPTIONS`, empty by default, appended to the API's URLs for TLS (such as `?sslmode=verify-full&sslrootcert=/certs/ca.pem`, with the certificate mounted), and pass Keycloak's through `KC_DB_URL_PROPERTIES`.
+- [ ] Add `docker-compose.external-db.yml`, and its match for the server stack, which leaves out the `postgres` service and its volume and resets `depends_on` on it. Chosen with `COMPOSE_FILE` in `.env`, so plain `docker compose` commands keep working.
+- [ ] Prepare an external database with the same `01-init.sh`, run as its administrator from a one-off `postgres:17-alpine` container, so the host needs no `psql` and the roles are defined once. On Postgres 16 and later the administrator must be granted `flow_ea_owner` and `keycloak` before making schemas they own.
+- [ ] Make `backup.sh` and `restore.sh` run in a one-off container against `DATABASE_HOST`, so the same commands serve both choices. Restoring drops and recreates the database, so it connects as the administrator.
+- [ ] Have `scripts/setup-server.sh` ask for the bundled database or an external one, and write `.env` to match.
+- [ ] Run the test stack once with a second Postgres container standing in as the external one, with TLS required: migrations, the API, Keycloak, and a backup and restore.
+- [ ] Documentation: `operations/external-database.md` (what the database must offer, preparing it, TLS, backups, and moving an installation from the bundled database), linked from install, server, backup, restore and cloud. A note in `upgrade.md` that existing installations need do nothing. Update the upgrade steps in `CLAUDE.md`.
+
+**Defaults to confirm**
+- The option is named for any Postgres server, not for one provider.
+- Keycloak stays in the same database as Flow, in its own schema.
+- Postgres 17 is required, as the bundled image is.
+- The daily backup service still runs against an external database. The provider's snapshots are described as well, not instead.
+- The API tests still need a superuser, and stay on Docker or PGlite.
+
+**Exit:** a new installation runs on a managed Postgres over verified TLS, takes and restores a backup with the usual scripts, and an existing installation moves its data across by following the documentation. An installation on the bundled database upgrades with nothing to do.
+
 ## Later: Scenarios
 
 **Stories:** 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 6.6
@@ -996,6 +1031,7 @@ These are gaps and conflicts found while reviewing the requirements. They should
 | How do people join, and is SSO part of it? | Decided 2026-11-23, changed 2026-11-24: by invitation and through the company's SSO together. The provider decides who may sign in through it, and an Administrator names company domains that must use it | Next: Joining builds adding with a one-time password first, then email invitations, then SSO over OpenID Connect. On 2026-11-24 SAML (15.1) was taken out of it and stays in phase 8 |
 | Where does the documentation for users and those running Flow live? | Decided 2026-12-14: an Astro Starlight site in `apps/docs`, built into the web image and served publicly at `/docs` (16.6), one page per topic, in English with French and Polish beside it. Developer documents (requirements, this plan, architecture, technical debt) stay in `docs/` as Markdown | The user manual, operations guide and metamodel format moved out of `docs/`. A story is not done until those pages describe it (the rule at the top of the requirements, and N20), including upgrade notes for existing installations, and the app's Help opens the page about the screen (`help.ts`, checked by `help.test.ts`). The colours come from `TOKENS` in `packages/shared`, shared with the app |
 | How are the API and events documented? | Decided 2026-12-16: OpenAPI and AsyncAPI documents generated from the API's own zod schemas, published in the documentation site beside written guides (13.9, 18.13). Generated rather than written by hand so that they cannot drift, and checked by every API test (N21) | Any change to an interface changes `apps/api/spec/` in the same piece of work, or the tests fail. Keys, quotas and MCP stay open in phase 6 |
+| Must Postgres run in Docker? | Decided 2026-12-21: no. The bundled container stays the default, and an installation may choose a Postgres server of its own, such as a managed cloud database | Next: External database plans it. Docker remains the delivery format for everything else |
 
 **Still needed**
 
