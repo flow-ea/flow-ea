@@ -48,8 +48,8 @@ npm run trial
 
 This runs the same in-memory setup as `npm run dev`, but without reloading the API on file changes, and fills it with a sample organisation, Acme, from `trial/acme.json`:
 
-- the `enterprise-basics` metamodel, from the copy in `packages/shared/fixtures`, with a relationship that groups capabilities and a matrix diagram type added
-- 25 applications, capabilities and technologies, the relationships between them, two drawn diagrams and a matrix
+- the `enterprise-basics` metamodel, from the copy in `packages/shared/fixtures`, with a relationship that groups capabilities and two matrix diagram types added
+- 25 applications, capabilities and technologies, the relationships between them, two drawn diagrams and two matrices
 - `Live` marked Live, with `Acme editing` as its editing workspace
 - `admin` as Administrator, `architect` as Architect and `viewer` as Viewer
 

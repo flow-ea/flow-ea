@@ -9,7 +9,7 @@ import type { Ctx } from '../context.js';
 import { noticeAfterCommit, type Tx } from '../db.js';
 import { AppError, conflict, invalid, notFound } from '../errors.js';
 import { connectorModel, connectorObjectTypes, findLines } from './connectorLines.js';
-import { matrixModel, readMatrix, readMatrixCell } from './matrix.js';
+import { cellAttributeOf, matrixModel, readMatrix, readMatrixCell } from './matrix.js';
 import { assertWorkspace, attributesOf, getObject, hierarchyChildren, toObject, toRelationship, typeNodes } from './model.js';
 import { closeFindingsForDiagram } from './reviews.js';
 import { like, Sql, typeChoiceWhere } from './sql.js';
@@ -36,11 +36,15 @@ async function viewSettings(tx: Tx, type: DiagramType & { name: string }, i: { m
   if (type.renderer === 'matrix') {
     if (!i.matrix) throw refuse('matrix', 'Choose a type for each axis of the matrix');
     if (!permitted(i.matrix.rowTypeId) || !permitted(i.matrix.columnTypeId)) throw refuse('matrix', `${type.name} diagrams cannot show that object type`);
-    const { options, hierarchies } = await matrixModel(tx, i.matrix);
+    const model = await matrixModel(tx, i.matrix);
+    const { options, hierarchies } = model;
     const joining = new Set(options.map((o) => o.type.id));
     if (i.matrix.relationshipTypeIds.some((id) => !joining.has(id))) throw refuse('matrix', 'Choose relationships that join the two axes');
     for (const [tree, axis] of [[i.matrix.rowTree, i.matrix.rowTypeId], [i.matrix.columnTree, i.matrix.columnTypeId]] as const) {
       if (tree && !hierarchies(axis).has(tree.relationshipTypeId)) throw refuse('matrix', 'Choose a relationship that can make the axis a hierarchy');
+    }
+    if (i.matrix.cellAttributeId && !(await cellAttributeOf(tx, model, i.matrix))) {
+      throw refuse('matrix', 'Cells can show an attribute only of the one relationship type the matrix shows');
     }
     return { matrix: i.matrix };
   }
@@ -608,7 +612,7 @@ export async function applyOps(tx: Tx, ctx: Ctx, workspaceId: string, id: string
         // as it was is let through, so a metamodel changed since does not stop its filters being saved.
         const { matrix } = op.settings;
         const was = previous.matrix;
-        const shape = (m: MatrixSettings) => JSON.stringify([m.rowTypeId, m.columnTypeId, m.relationshipTypeIds, m.rowTree?.relationshipTypeId, m.rowTree?.parentIsSource, m.columnTree?.relationshipTypeId, m.columnTree?.parentIsSource]);
+        const shape = (m: MatrixSettings) => JSON.stringify([m.rowTypeId, m.columnTypeId, m.relationshipTypeIds, m.rowTree?.relationshipTypeId, m.rowTree?.parentIsSource, m.columnTree?.relationshipTypeId, m.columnTree?.parentIsSource, m.cellAttributeId]);
         if (matrix && !(was && shape(matrix) === shape(was))) {
           if (type.renderer !== 'matrix') throw invalid('This diagram is not a matrix');
           await viewSettings(tx, type, { matrix });
@@ -826,7 +830,8 @@ async function matrixOf(tx: Tx, workspaceId: string, id: string) {
   if (!view) throw invalid('This diagram is not a matrix');
   return view;
 }
-export const matrixForDiagram = async (tx: Tx, workspaceId: string, id: string, q: MatrixRead) => readMatrix(tx, workspaceId, await matrixOf(tx, workspaceId, id), q);
+export const matrixForDiagram = async (tx: Tx, workspaceId: string, id: string, q: MatrixRead, opts: { hidePeople?: boolean } = {}) =>
+  readMatrix(tx, workspaceId, await matrixOf(tx, workspaceId, id), q, opts);
 /** The relationships gathered in one cell (3.42), each with the objects that hold it. */
 export const matrixCellForDiagram = async (tx: Tx, workspaceId: string, id: string, q: MatrixCellQuery) => readMatrixCell(tx, workspaceId, await matrixOf(tx, workspaceId, id), q);
 

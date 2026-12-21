@@ -1091,6 +1091,105 @@ test('3.14: the axes, relationships and filters of a matrix change after it is m
   await page.context().close();
 });
 
+test('3.44: a matrix showing one relationship type shows its values in the cells, coloured with a legend', async ({ browser }) => {
+  const tag = `Mv${Date.now()}`;
+  const dt = (await s.admin.post(`${s.M}/diagram-types`, { name: `${tag} grid`, renderer: 'matrix', objectTypeIds: [s.types.application, extra.capability] })).id;
+  const supports = (await s.admin.post(`${s.M}/relationship-types`, { name: `${tag} supports`, inverseName: `${tag} is supported by`, sourceTypeId: s.types.application, targetTypeId: extra.capability })).id;
+  await s.admin.post(`${s.M}/relationship-types/${supports}/attributes`, { name: 'Fit', type: 'single_select', options: ['Poor', 'Good'] });
+  const [app1, app2, app3] = [await object(s.types.application, `${tag} App 1`), await object(s.types.application, `${tag} App 2`), await object(s.types.application, `${tag} App 3`)];
+  const cap = await object(extra.capability, `${tag} Cap`);
+  const valued = (sourceId: string, fit?: string) => s.architect.post(`${s.W}/relationships`, { relationshipTypeId: supports, sourceId, targetId: cap, attributes: fit ? { fit } : {} });
+  await valued(app1, 'Good');
+  await valued(app2, 'Poor');
+  await valued(app3);
+  const id = (await s.architect.post(`${s.W}/diagrams`, { name: `${tag} Map`, diagramTypeId: dt, matrix: { rowTypeId: s.types.application, columnTypeId: extra.capability, rowQ: tag, columnQ: tag } })).id;
+  const page = await signIn(browser, 'architect', s);
+  await page.goto(`${WEB}/diagrams/${id}`);
+  const cell = (row: string) => page.locator('table.matrix').getByLabel(new RegExp(`^${tag} ${row} and ${tag} Cap:`));
+  await expect(cell('App 1')).toHaveText('●');
+
+  // With every relationship between the axes on show, the cells have no single attribute to show.
+  await page.getByRole('button', { name: 'Axes and relationships' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Cells show')).toHaveCount(0);
+  await dialog.getByLabel('All relationships between them').uncheck();
+  await dialog.getByLabel(`Application ${tag} supports Capability`).check();
+  await dialog.getByLabel('Cells show').selectOption({ label: 'Fit' });
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await expect(cell('App 1')).toHaveText('Good');
+  await expect(cell('App 2')).toHaveText('Poor');
+  // A relationship without a value is still marked.
+  await expect(cell('App 3')).toHaveText('●');
+  await expect(cell('App 1')).toHaveAttribute('title', new RegExp(`${tag} supports \\(Fit: Good\\)`));
+  const legend = page.getByLabel('Legend');
+  await expect(legend).toContainText('Fit');
+  await expect(legend).toContainText('Poor');
+  await expect(legend).toContainText('Good');
+  const background = (row: string) => cell(row).locator('xpath=ancestor::td').evaluate((td) => getComputedStyle(td).backgroundColor);
+  expect(await background('App 1')).not.toBe(await background('App 2'));
+
+  // Everyone opens it that way, and A dot goes back.
+  await page.reload();
+  await expect(cell('App 1')).toHaveText('Good');
+  await page.getByRole('button', { name: 'Axes and relationships' }).click();
+  await dialog.getByLabel('Cells show').selectOption({ label: 'A dot' });
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(cell('App 1')).toHaveText('●');
+  await expect(page.getByLabel('Legend')).toHaveCount(0);
+  await page.context().close();
+});
+
+test('11.7: a matrix is shared from its page, and its maker chooses whether viewers see people\'s names', async ({ browser }) => {
+  const tag = `Ms${Date.now()}`;
+  const dt = (await s.admin.post(`${s.M}/diagram-types`, { name: `${tag} grid`, renderer: 'matrix', objectTypeIds: [s.types.application, extra.capability] })).id;
+  const owns = (await s.admin.post(`${s.M}/relationship-types`, { name: `${tag} owned for`, inverseName: `${tag} owns`, sourceTypeId: s.types.application, targetTypeId: extra.capability })).id;
+  await s.admin.post(`${s.M}/relationship-types/${owns}/attributes`, { name: 'Owner', type: 'user' });
+  const member = (await s.admin.get(`/orgs/${s.org}/members`))[0] as { id: string; name: string };
+  const app = await object(s.types.application, `${tag} App`);
+  const cap = await object(extra.capability, `${tag} Cap`);
+  await s.architect.post(`${s.W}/relationships`, { relationshipTypeId: owns, sourceId: app, targetId: cap, attributes: { owner: member.id } });
+  const ownerAttr = (await s.admin.get(s.M)).relationshipTypes.find((r: any) => r.id === owns).attributes[0].id;
+  const id = (await s.architect.post(`${s.W}/diagrams`, {
+    name: `${tag} Map`, diagramTypeId: dt, matrix: { rowTypeId: s.types.application, columnTypeId: extra.capability, relationshipTypeIds: [owns], cellAttributeId: ownerAttr, rowQ: tag, columnQ: tag },
+  })).id;
+  const page = await signIn(browser, 'architect', s);
+  await page.goto(`${WEB}/diagrams/${id}`);
+  const cell = (p: Page) => p.locator('table.matrix').getByLabel(new RegExp(`^${tag} App and ${tag} Cap:`));
+  await expect(cell(page)).toHaveText(member.name);
+
+  const makeLink = async (showPeople: boolean) => {
+    await page.getByRole('button', { name: 'Share' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Share this diagram' });
+    await expect(dialog).toContainText('as it is when they open or reload the page');
+    await expect(dialog.getByLabel("Show people's names")).not.toBeChecked();
+    if (showPeople) await dialog.getByLabel("Show people's names").check();
+    await dialog.getByRole('button', { name: 'Create link' }).click();
+    const link = await dialog.getByLabel('Share link').inputValue();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    return link;
+  };
+  const hidden = await makeLink(false);
+  const shown = await makeLink(true);
+  await page.getByRole('button', { name: 'Share' }).click();
+  await expect(page.getByRole('dialog').getByText("hides people's names")).toHaveCount(1);
+  await expect(page.getByRole('dialog').getByText("shows people's names")).toHaveCount(1);
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+
+  // Someone with no account opens each: the saved view, no Share or Export, and names only if allowed.
+  const visitor = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  await visitor.goto(hidden);
+  await expect(cell(visitor)).toHaveText('●');
+  await expect(visitor.getByLabel('Filter rows')).toHaveValue(tag);
+  await expect(visitor.getByRole('button', { name: 'Share' })).toHaveCount(0);
+  await expect(visitor.getByRole('button', { name: 'Export' })).toHaveCount(0);
+  await visitor.goto(shown);
+  await expect(cell(visitor)).toHaveText(member.name);
+  await visitor.context().close();
+  await page.context().close();
+});
+
 test('3.42: a matrix rolls its relationships up to a collapsed parent', async ({ browser }) => {
   const tag = `Mr${Date.now()}`;
   const dt = (await s.admin.post(`${s.M}/diagram-types`, { name: `${tag} grid`, renderer: 'matrix', objectTypeIds: [s.types.application, extra.capability] })).id;

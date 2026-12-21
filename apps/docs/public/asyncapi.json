@@ -5585,6 +5585,18 @@
                           }
                         ],
                         "default": null
+                      },
+                      "cellAttributeId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
                       }
                     },
                     "required": [
@@ -6325,6 +6337,18 @@
                       "parentIsSource"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "cellAttributeId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
                   },
                   {
                     "type": "null"

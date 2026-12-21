@@ -90,6 +90,11 @@ export const matrixView = z.object({
   /** Null lists the axis flat. */
   rowTree: matrixTree.nullable().default(null),
   columnTree: matrixTree.nullable().default(null),
+  /**
+   * The relationship attribute whose value the cells show, coloured where it can be. Null shows a dot. Only
+   * allowed while the matrix shows a single relationship type, which holds the attribute (3.44).
+   */
+  cellAttributeId: uuid.nullable().default(null),
 }).strict();
 export type MatrixSettings = z.infer<typeof matrixView>;
 

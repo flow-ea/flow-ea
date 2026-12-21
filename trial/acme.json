@@ -12,6 +12,10 @@
       {
         "name": "Capability matrix", "description": "Which applications support each capability, as a grid.",
         "renderer": "matrix", "objectTypes": ["Application", "Business Capability"]
+      },
+      {
+        "name": "Integration matrix", "description": "Which applications integrate with which, as a grid.",
+        "renderer": "matrix", "objectTypes": ["Application"]
       }
     ]
   },
@@ -126,6 +130,12 @@
       "type": "Capability matrix",
       "description": "Which applications support each capability. Expand a capability to see what is beneath it.",
       "matrix": { "rows": "Business Capability", "columns": "Application", "rowHierarchy": "contains", "expanded": ["Customer and Sales"] }
+    },
+    {
+      "name": "Acme integrations",
+      "type": "Integration matrix",
+      "description": "Which applications send to which, and how.",
+      "matrix": { "rows": "Application", "columns": "Application", "relationships": ["integrates with"], "cells": "Protocol" }
     }
   ]
 }

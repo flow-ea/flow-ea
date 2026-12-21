@@ -115,14 +115,24 @@ for (const r of data.relationships) {
   });
 }
 
-/** A matrix's axes by type name, with its rows as a tree from the parent's end of a relationship. */
-const matrixOf = ({ rows, columns, rowHierarchy, expanded = [] }) => {
+/**
+ * A matrix's axes by type name, with its rows as a tree from the parent's end of a relationship, the
+ * relationships it shows, and the attribute of the one relationship its cells show (3.44).
+ */
+const matrixOf = ({ rows, columns, rowHierarchy, expanded = [], relationships = [], cells }) => {
   const rowTypeId = byName(mm.objectTypes, rows, 'object type').id;
+  const shown = relationships.map((name) => {
+    const type = mm.relationshipTypes.find((t) => t.name === name && t.sourceTypeId === rowTypeId);
+    if (!type) throw new Error(`${data.metamodel} has no relationship ${name} from ${rows}`);
+    return type;
+  });
   const tree = rowHierarchy && mm.relationshipTypes.find((t) => t.name === rowHierarchy && t.sourceTypeId === rowTypeId);
   if (rowHierarchy && !tree) throw new Error(`${data.metamodel} has no relationship ${rowHierarchy} from ${rows}`);
   return {
     rowTypeId, columnTypeId: byName(mm.objectTypes, columns, 'object type').id,
     rowTree: tree ? { relationshipTypeId: tree.id, parentIsSource: true, toggled: expanded.map(objectId) } : null,
+    relationshipTypeIds: shown.map((t) => t.id),
+    cellAttributeId: cells ? byName(shown[0]?.attributes ?? [], cells, 'attribute').id : null,
   };
 };
 

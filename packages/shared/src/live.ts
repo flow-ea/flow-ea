@@ -67,9 +67,11 @@ export const shareLinkCreate = z.object({
   /** Viewers cannot reach other diagrams (11.2). On unless the sharer turns it off. */
   limitToDiagram: z.boolean().default(true),
   view: shareView.nullable().default(null),
+  /** A matrix's cells show people's names to viewers (11.7). Off unless the sharer turns it on, and fixed once made. */
+  showPeople: z.boolean().default(false),
 }).strict();
 
-export interface ShareLink { id: string; diagramId: string; limitToDiagram: boolean; view: ShareView | null; createdBy: string | null; createdByName: string | null; createdAt: string }
+export interface ShareLink { id: string; diagramId: string; limitToDiagram: boolean; view: ShareView | null; showPeople: boolean; createdBy: string | null; createdByName: string | null; createdAt: string }
 
 /** What a share link's page needs first: where it opens, and whether it may go anywhere else. */
 export interface ShareLanding { diagramId: string; limitToDiagram: boolean; view: ShareView | null; workspaceName: string }

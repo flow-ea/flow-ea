@@ -59,6 +59,7 @@ const SHOTS = [
     clip: async (page) => around(page, ['.react-flow__node[aria-label$=": Legacy ERP"]', '.react-flow__node-callout'], 40),
   },
   { name: 'matrix', path: () => `/diagrams/${diagram('Acme application support')}`, wait: 'table.matrix td.gathered', viewport: { width: 1120, height: 540 } },
+  { name: 'matrix-values', path: () => `/diagrams/${diagram('Acme integrations')}`, wait: 'table.matrix td.valued', viewport: { width: 1120, height: 620 } },
   {
     name: 'explore', path: '/explore', prepare: async (page) => {
       await page.getByPlaceholder('Find an object to start from').fill('Order Hub');

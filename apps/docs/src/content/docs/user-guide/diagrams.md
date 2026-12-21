@@ -13,7 +13,7 @@ In **Diagrams**, choose **New diagram**, a name and a **Diagram type**. The type
 | View | What it shows |
 | --- | --- |
 | **Graph** | The canvas: cards and lines you arrange |
-| **Matrix** | One type as rows and another as columns, with a mark where they are related |
+| **Matrix** | One type as rows and another as columns, with a mark or a relationship's value where they are related |
 | **Catalogue** | A table of one type |
 
 You can also give a diagram a **Subject**, the object it is about. The palette then offers only the subject and types the metamodel connects to it or to something already on the diagram. A type that isn't available yet appears once something connected to it is on the diagram, and the palette names those types when a search finds nothing. An object you create on that diagram is related to the subject: if the metamodel has one relationship type between them it is used, and if it has several you choose one, or None. Adding an existing object leaves its relationships as they are.
@@ -33,6 +33,25 @@ A dot marks two objects that are related. Hover over it to see how.
 **Choose what it shows.** **Axes and relationships** changes the rows, the columns and which relationships count. It starts with **All relationships between them**, which includes any the metamodel gains later. Untick that to pick particular ones. Changing an axis goes back to all relationships and clears that axis's filter.
 
 **Save the view.** Typing in a filter box narrows the rows or columns by name, for you only, and so does expanding or collapsing a parent. **Save view** keeps both with the diagram, so everyone opens it that way. **Reset view** goes back to what was saved.
+
+### Show a value in the cells
+
+When a matrix shows only one relationship type, its cells can show one of that relationship's attributes in place of the dot, such as how critical each application is to each capability.
+
+1. Choose **Axes and relationships**, or do this while creating the matrix.
+2. Under **Relationships to show**, untick **All relationships between them** and tick one, unless only one joins the two axes.
+3. Under **Cells show**, choose the attribute. **A dot** goes back to dots.
+
+![A matrix of applications against applications whose cells show each integration's protocol, such as REST, Events or File transfer](../../../assets/screenshots/matrix-values.png)
+
+The choice is saved with the matrix, so everyone sees it, including people with a share link and image exports. Choosing other relationships, or changing an axis, goes back to dots. The choice appears only if the relationship type has attributes, and not for a relationship through a connector such as an interface.
+
+- A **single select** colours each cell by its value. Its options take colours in the order the metamodel lists them.
+- **Yes or no** colours yes and no apart.
+- A **number** shades each cell from faint, for the lowest number on screen, to strong, for the highest. The shades compare only what's on screen, so paging or filtering can change them.
+- Other attributes show their value as text. A person or an object shows by name, and a long value is cut short, in full when you hover.
+
+Colours come with a legend below the grid. A relationship with no value still shows a dot, and the cell of a collapsed parent still counts its relationships.
 
 ### Roll up a hierarchy
 
@@ -219,6 +238,25 @@ With nothing selected, the details panel shows the diagram's name, description (
 If a panel is in your way, drag it by its handle, the dotted grip on its edge. You can also focus the handle and press the arrow keys, holding **Shift** for bigger steps. This works for the toolbars, palette, details panel, legend, zoom controls and map.
 
 Panels stay where you put them on every diagram, and the next time you visit in this browser. **Reset panel positions**, at the end of the toolbar, puts them all back.
+
+## Share a diagram
+
+Architects and Administrators can give anyone a link to a read-only view of a diagram or a matrix. Whoever opens it doesn't sign in or use a seat. They can't edit anything or open objects' details, and they don't see callouts.
+
+1. Choose **Share** at the top of the diagram or matrix.
+2. Leave **Limit to this diagram** ticked to keep viewers on it, or untick it to let them open the workspace's other diagrams from it.
+3. For a matrix, tick **Show people's names** if its cells may show people's names to viewers. Otherwise a cell showing a person shows them a dot.
+4. Choose **Create link**, and copy the link or the **Embed code**, which puts the diagram in a page of Confluence, Notion, Miro, SharePoint or any other site that takes an iframe.
+
+Copy it straight away: Flow keeps only a fingerprint of the link, so it can't show it again. If it's lost, make another and revoke the old one. **Share** lists the links made to the diagram, who made each and what it allows, with **Revoke** to stop one working at once. An Administrator can turn every link off in **Settings**.
+
+A link's choices can't be changed once it's made. A link that may open other diagrams applies its choice about people's names to every matrix it reaches, and a link made from a canvas diagram hides them.
+
+**A diagram's link** updates live as the diagram changes, and opens where you were looking, with what you had selected.
+
+**A matrix's link** shows the matrix as it is when the page is opened or reloaded. It opens with the filters and open parents saved with the matrix, so use **Save view** first to change them. Viewers can still filter and open parents themselves.
+
+Catalogues can't be shared from their page yet.
 
 ## Export a diagram
 

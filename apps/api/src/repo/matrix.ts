@@ -1,6 +1,6 @@
 import {
-  derivedRelationshipTypes, familyOf, matrixCellOf, matrixForest, matrixHierarchies, matrixMembers, matrixOptions, matrixTreeItems, shownMatrixOptions,
-  type MatrixAxes, type MatrixCellQuery, type MatrixExpansion, type MatrixForest, type MatrixMember, type MatrixRead, type MatrixSettings, type MatrixTree, type MatrixTreeItem,
+  derivedRelationshipTypes, familyOf, matrixCellAttributeType, matrixCellOf, matrixForest, matrixHierarchies, matrixMembers, matrixOptions, matrixTreeItems, shownMatrixOptions,
+  type AttributeType, type MatrixAxes, type MatrixCellQuery, type MatrixExpansion, type MatrixForest, type MatrixMember, type MatrixRead, type MatrixSettings, type MatrixTree, type MatrixTreeItem,
 } from '@flow-ea/shared';
 import type { Tx } from '../db.js';
 import { invalid } from '../errors.js';
@@ -38,6 +38,34 @@ function optionsFor(model: Model, view: MatrixSettings, rowTree: MatrixTree | nu
   const rest = shown.filter((o) => o.type.id !== rowTree.relationshipTypeId);
   return rest.length ? rest : shown;
 }
+
+/** The attribute a matrix's cells show (3.44), as far as the client needs it to draw them. */
+export interface CellAttribute { id: string; key: string; name: string; type: AttributeType; options: string[] }
+
+/**
+ * The attribute chosen for the cells, if the matrix still shows only the relationship type holding it.
+ * Otherwise null, so a metamodel changed since shows dots rather than failing.
+ */
+export async function cellAttributeOf(tx: Tx, model: Model, view: MatrixSettings): Promise<CellAttribute | null> {
+  if (!view.cellAttributeId) return null;
+  const typeId = matrixCellAttributeType(optionsFor(model, view, usableTree(model, view.rowTypeId, view.rowTree), usableTree(model, view.columnTypeId, view.columnTree)));
+  if (!typeId) return null;
+  const { rows: [a] } = await tx.query('SELECT id, key, name, type, options FROM app.attributes WHERE id = $1 AND relationship_type_id = $2', [view.cellAttributeId, typeId]);
+  return a ? { id: a.id, key: a.key, name: a.name, type: a.type, options: a.options ?? [] } : null;
+}
+
+/** The names a cell shows for user and reference values: members by name, objects of this workspace by name. */
+async function valueNames(tx: Tx, workspaceId: string, attribute: CellAttribute | null, values: unknown[]): Promise<Map<string, string>> {
+  const ids = [...new Set(values.filter((v): v is string => typeof v === 'string'))];
+  if (!attribute || ids.length === 0) return new Map();
+  const { rows } = attribute.type === 'user'
+    ? await tx.query('SELECT u.id, u.display_name AS name FROM app.users u JOIN app.org_members m ON m.user_id = u.id WHERE u.id = ANY($1::uuid[])', [ids])
+    : attribute.type === 'reference'
+      ? await tx.query('SELECT id, name FROM app.objects WHERE workspace_id = $1 AND id = ANY($2::uuid[])', [workspaceId, ids])
+      : { rows: [] };
+  return new Map(rows.map((r) => [r.id as string, r.name as string]));
+}
+
 const idsOf = (options: Model['options'], derived: boolean) => [...new Set(options.filter((o) => o.type.derived === derived).map((o) => o.type.id))];
 
 export interface AxisPage {
@@ -95,10 +123,10 @@ const PLACED = `
   WITH r AS MATERIALIZED (SELECT * FROM unnest($2::uuid[], $3::uuid[], $4::boolean[]) AS m(id, cell, on_both)),
        c AS MATERIALIZED (SELECT * FROM unnest($5::uuid[], $6::uuid[], $7::boolean[]) AS m(id, cell, on_both)),
        placed AS (
-         SELECT x.id, x.relationship_type_id, r.id AS row_end, r.cell AS row_id, c.id AS column_end, c.cell AS column_id, 'row' AS "from"
+         SELECT x.id, x.relationship_type_id, x.attributes, r.id AS row_end, r.cell AS row_id, c.id AS column_end, c.cell AS column_id, 'row' AS "from"
          FROM app.relationships x JOIN r ON r.id = x.source_id JOIN c ON c.id = x.target_id WHERE x.relationship_type_id = ANY($1::uuid[])
          UNION ALL
-         SELECT x.id, x.relationship_type_id, r.id, r.cell, c.id, c.cell, 'column'
+         SELECT x.id, x.relationship_type_id, x.attributes, r.id, r.cell, c.id, c.cell, 'column'
          FROM app.relationships x JOIN r ON r.id = x.target_id JOIN c ON c.id = x.source_id WHERE x.relationship_type_id = ANY($1::uuid[]) AND NOT (r.on_both AND c.on_both))`;
 /** `on_both` marks an object whose type is on the other axis too, so a relationship between two of them reads only from the row. */
 function placedParams(model: Model, view: MatrixAxes, typeIds: string[], rows: Members, columns: Members) {
@@ -127,7 +155,8 @@ async function namesOf(tx: Tx, ids: string[]): Promise<Map<string, string>> {
   return new Map((await tx.query('SELECT id, name FROM app.objects WHERE id = ANY($1::uuid[])', [[...new Set(ids)]])).rows.map((r) => [r.id as string, r.name as string]));
 }
 
-export async function readMatrix(tx: Tx, workspaceId: string, view: MatrixSettings, f: MatrixRead) {
+/** `hidePeople` is for a share link that does not show people's names (11.7): their cells show a dot. */
+export async function readMatrix(tx: Tx, workspaceId: string, view: MatrixSettings, f: MatrixRead, opts: { hidePeople?: boolean } = {}) {
   const model = await matrixModel(tx, view);
   const axis = (typeId: string, tree: MatrixTree | null, expansion: MatrixExpansion | undefined, offset: number, q?: string) => {
     const family = familyOf(model.cm.objectTypes, typeId);
@@ -144,6 +173,17 @@ export async function readMatrix(tx: Tx, workspaceId: string, view: MatrixSettin
   const lines = await placedLines(tx, workspaceId, model, view, options, rows.members, columns.members);
   const isOwn = (l: (typeof lines)[number]) => l.rowEnd === l.rowId && l.columnEnd === l.columnId;
   const viaNames = await namesOf(tx, lines.filter(isOwn).map((l) => l.viaObjectId));
+  const chosen = await cellAttributeOf(tx, model, view);
+  const attribute = chosen && !(opts.hidePeople && chosen.type === 'user') ? chosen : null;
+  const valueOf = (c: { attributes: Record<string, unknown> }) => (attribute ? c.attributes?.[attribute.key] : undefined);
+  const named = await valueNames(tx, workspaceId, attribute, cells.map(valueOf));
+  /** A cell's value, with the name of the member or object it refers to. Absent when the relationship has none. */
+  const shownValue = (c: { attributes: Record<string, unknown> }) => {
+    const value = valueOf(c);
+    if (value === undefined || value === null) return {};
+    const valueName = typeof value === 'string' ? named.get(value) : undefined;
+    return { value, ...(valueName !== undefined ? { valueName } : {}) };
+  };
 
   // Gathered relationships are only counted, since a collapsed parent can stand for thousands (3.42).
   const collapsed = rows.members.size > rows.page.items.length || columns.members.size > columns.page.items.length;
@@ -161,9 +201,10 @@ export async function readMatrix(tx: Tx, workspaceId: string, view: MatrixSettin
   }
   return {
     rows: rows.page, columns: columns.page,
+    cellAttribute: attribute,
     options: options.map(({ type: t, from }) => ({ relationshipTypeId: t.id, label: from === 'row' ? t.name : t.inverseName, from, ...(t.derived ? { derived: true } : {}) })),
     cells: [
-      ...cells.map((c) => ({ relationshipId: c.id as string, relationshipTypeId: c.relationship_type_id as string, rowId: c.row_id as string, columnId: c.column_id as string, from: c.from as 'row' | 'column' })),
+      ...cells.map((c) => ({ relationshipId: c.id as string, relationshipTypeId: c.relationship_type_id as string, rowId: c.row_id as string, columnId: c.column_id as string, from: c.from as 'row' | 'column', ...shownValue(c) })),
       ...lines.filter(isOwn).map(({ relationshipId, relationshipTypeId, rowId, columnId, from, viaObjectId }) => ({ relationshipId, relationshipTypeId, rowId, columnId, from, viaObjectId, viaName: viaNames.get(viaObjectId) })),
     ],
     /** How many relationships objects beneath a collapsed parent hold in each cell, apart from the parent's own. */

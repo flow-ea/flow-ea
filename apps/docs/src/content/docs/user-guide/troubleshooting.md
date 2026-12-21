@@ -20,4 +20,4 @@ sidebar:
 
 ## Not available yet
 
-Exporting a whole workspace from these screens isn't available yet. Nor are tags, scenarios, overlays, comments, ownership, versions, share links and embeds, or the API with its keys, which are planned for later versions.
+Exporting a whole workspace from these screens isn't available yet. Nor are tags, scenarios, overlays, comments, ownership, versions, or the API with its keys, which are planned for later versions.

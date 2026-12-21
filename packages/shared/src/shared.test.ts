@@ -1,4 +1,4 @@
-import { matrixCellOf, matrixForest, matrixMembers, matrixTreeItems, matrixOptionFits, matrixOptions, shownMatrixOptions } from './matrix.js';
+import { matrixCellAttributeType, matrixCellOf, matrixForest, matrixMembers, matrixTreeItems, matrixOptionFits, matrixOptions, shownMatrixOptions } from './matrix.js';
 import { leanixMetamodelGaps, normaliseLeanixUrl } from './connectors.js';
 import { aroundBox, planMerge, boundarySize, centreWithin, diagramSettings, drawnBoundary, drawnParentId, hierarchicalRelationshipTypes, hierarchyPositions, hierarchyRootTypeIds, insideBox, subjectChildIds, walkHierarchy, type HierarchyChild } from './index.js';
 import { describe, expect, it } from 'vitest';
@@ -649,6 +649,15 @@ describe('matrices (3.14)', () => {
     const options = matrixOptions(types, [rel('a', 'app', 'cap'), rel('s', 'saas', 'cap')], { rowTypeId: 'app', columnTypeId: 'cap' });
     expect(shownMatrixOptions(options, ['s']).map((o) => o.type.id)).toEqual(['s']);
     expect(shownMatrixOptions(options, ['gone'])).toHaveLength(2);
+  });
+  it('lets cells show an attribute only of the one relationship type on show, and not a derived one (3.44)', () => {
+    const both = matrixOptions(types, [rel('a', 'app', 'cap'), rel('s', 'saas', 'cap')], { rowTypeId: 'app', columnTypeId: 'cap' });
+    expect(matrixCellAttributeType(both)).toBeNull();
+    expect(matrixCellAttributeType(shownMatrixOptions(both, ['s']))).toBe('s');
+    // One type read both ways is still one type.
+    expect(matrixCellAttributeType([{ type: { id: 'x' } }, { type: { id: 'x' } }])).toBe('x');
+    expect(matrixCellAttributeType([{ type: { id: 'via', derived: true } }])).toBeNull();
+    expect(matrixCellAttributeType([])).toBeNull();
   });
 });
 
