@@ -239,6 +239,25 @@ If a panel is in your way, drag it by its handle, the dotted grip on its edge. Y
 
 Panels stay where you put them on every diagram, and the next time you visit in this browser. **Reset panel positions**, at the end of the toolbar, puts them all back.
 
+## Share a diagram
+
+Architects and Administrators can give anyone a link to a read-only view of a diagram or a matrix. Whoever opens it doesn't sign in or use a seat. They can't edit anything or open objects' details, and they don't see callouts.
+
+1. Choose **Share** at the top of the diagram or matrix.
+2. Leave **Limit to this diagram** ticked to keep viewers on it, or untick it to let them open the workspace's other diagrams from it.
+3. For a matrix, tick **Show people's names** if its cells may show people's names to viewers. Otherwise a cell showing a person shows them a dot.
+4. Choose **Create link**, and copy the link or the **Embed code**, which puts the diagram in a page of Confluence, Notion, Miro, SharePoint or any other site that takes an iframe.
+
+Copy it straight away: Flow keeps only a fingerprint of the link, so it can't show it again. If it's lost, make another and revoke the old one. **Share** lists the links made to the diagram, who made each and what it allows, with **Revoke** to stop one working at once. An Administrator can turn every link off in **Settings**.
+
+A link's choices can't be changed once it's made. A link that may open other diagrams applies its choice about people's names to every matrix it reaches, and a link made from a canvas diagram hides them.
+
+**A diagram's link** updates live as the diagram changes, and opens where you were looking, with what you had selected.
+
+**A matrix's link** shows the matrix as it is when the page is opened or reloaded. It opens with the filters and open parents saved with the matrix, so use **Save view** first to change them. Viewers can still filter and open parents themselves.
+
+Catalogues can't be shared from their page yet.
+
 ## Export a diagram
 
 **Export** in the toolbar downloads a PNG or SVG in either theme, or the diagram's data as JSON. The legend isn't included in pictures.

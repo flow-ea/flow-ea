@@ -830,7 +830,8 @@ async function matrixOf(tx: Tx, workspaceId: string, id: string) {
   if (!view) throw invalid('This diagram is not a matrix');
   return view;
 }
-export const matrixForDiagram = async (tx: Tx, workspaceId: string, id: string, q: MatrixRead) => readMatrix(tx, workspaceId, await matrixOf(tx, workspaceId, id), q);
+export const matrixForDiagram = async (tx: Tx, workspaceId: string, id: string, q: MatrixRead, opts: { hidePeople?: boolean } = {}) =>
+  readMatrix(tx, workspaceId, await matrixOf(tx, workspaceId, id), q, opts);
 /** The relationships gathered in one cell (3.42), each with the objects that hold it. */
 export const matrixCellForDiagram = async (tx: Tx, workspaceId: string, id: string, q: MatrixCellQuery) => readMatrixCell(tx, workspaceId, await matrixOf(tx, workspaceId, id), q);
 

@@ -12940,7 +12940,7 @@
           "Share links"
         ],
         "summary": "Create a share link",
-        "description": "**Who may call it:** Members with any of these roles: Administrator, Architect.",
+        "description": "Makes a link to a read-only view of the diagram. `limitToDiagram` keeps viewers on it (11.2), `view` is where a canvas opens, and `showPeople` lets a matrix's cells show people's names (11.7). All three are fixed once the link is made.\n\n**Who may call it:** Members with any of these roles: Administrator, Architect.",
         "parameters": [
           {
             "name": "org",
@@ -13022,6 +13022,10 @@
                       }
                     ],
                     "default": null
+                  },
+                  "showPeople": {
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "additionalProperties": false
@@ -13306,7 +13310,7 @@
           "Share links"
         ],
         "summary": "Get part of a shared matrix",
-        "description": "For whoever holds the link. It needs no access token, and reaches only what the link does.\n\n**Who may call it:** Anyone, with no access token.",
+        "description": "For whoever holds the link. It needs no access token, and reaches only what the link does. The values of a user attribute in the cells are left out, and `cellAttribute` is null, unless the link was made with `showPeople` (11.7).\n\n**Who may call it:** Anyone, with no access token.",
         "security": [],
         "parameters": [
           {
@@ -13406,7 +13410,7 @@
           "Share links"
         ],
         "summary": "Get part of a shared matrix with chosen parents open",
-        "description": "For whoever holds the link. It needs no access token, and reaches only what the link does.\n\n**Who may call it:** Anyone, with no access token.",
+        "description": "For whoever holds the link. It needs no access token, and reaches only what the link does. The values of a user attribute in the cells are left out, and `cellAttribute` is null, unless the link was made with `showPeople` (11.7).\n\n**Who may call it:** Anyone, with no access token.",
         "security": [],
         "parameters": [
           {
@@ -31125,6 +31129,10 @@
               }
             ]
           },
+          "showPeople": {
+            "type": "boolean",
+            "description": "Whether a matrix's cells show people's names to viewers (11.7). When false, a cell whose `cellAttribute` is a user attribute shows no value"
+          },
           "createdBy": {
             "anyOf": [
               {
@@ -31152,6 +31160,7 @@
           "diagramId",
           "limitToDiagram",
           "view",
+          "showPeople",
           "createdBy",
           "createdByName",
           "createdAt"
@@ -31209,6 +31218,10 @@
               }
             ]
           },
+          "showPeople": {
+            "type": "boolean",
+            "description": "Whether a matrix's cells show people's names to viewers (11.7). When false, a cell whose `cellAttribute` is a user attribute shows no value"
+          },
           "createdBy": {
             "anyOf": [
               {
@@ -31240,6 +31253,7 @@
           "diagramId",
           "limitToDiagram",
           "view",
+          "showPeople",
           "createdBy",
           "createdByName",
           "createdAt",

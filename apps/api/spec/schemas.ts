@@ -335,7 +335,10 @@ export const MatrixCell = o({
     relationshipId: derivedId, relationshipTypeId: id, from: matrixEnd, row: o({ id, name: z.string() }), column: o({ id, name: z.string() }), viaObjectId: id.optional(), viaName: z.string().optional(),
   })),
 });
-const shareLink = { id, diagramId: id, limitToDiagram: z.boolean(), view: shareView.nullable(), createdBy: id.nullable(), createdByName: z.string().nullable(), createdAt: time };
+const shareLink = {
+  id, diagramId: id, limitToDiagram: z.boolean(), view: shareView.nullable(),
+  showPeople: z.boolean().describe('Whether a matrix\'s cells show people\'s names to viewers (11.7). When false, a cell whose `cellAttribute` is a user attribute shows no value'),
+  createdBy: id.nullable(), createdByName: z.string().nullable(), createdAt: time };
 export const ShareLink = o(shareLink);
 export const ShareLinkCreated = o({ ...shareLink, token: z.string().describe('The link is `/s/<token>`. Shown this once, and stored only as a hash') });
 export const ShareLanding = o({ diagramId: id, limitToDiagram: z.boolean(), view: shareView.nullable(), workspaceName: z.string() });

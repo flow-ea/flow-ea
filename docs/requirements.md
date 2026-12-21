@@ -226,6 +226,7 @@ An organisation can govern change to one workspace, its Live workspace (8.8). Li
 | 11.4 | Protect links | I am on a paid plan | I add a password or require SSO for chosen domains | Only authorised viewers get in, using no seat |
 | 11.5 | Disable sharing | I am an Administrator | I turn off share links | Existing links stop working |
 | 11.6 | Embed | Share links are on | I copy the iframe or link for Confluence, Notion, Miro, SharePoint or another iframe tool | The diagram embeds in any site and stays current |
+| 11.7 | Share a matrix | I am an Architect or Administrator, sharing is on, and I have a matrix (3.14) open | I choose Share, decide whether viewers see people's names, and copy the link | Viewers get a read-only view of the matrix as it is when they open or reload the page, not live, opening with the filters and open parents saved with it, which they can change for themselves. With Show people's names off, as it starts, a cell showing a person attribute (3.44) shows them a dot and the API sends them no name or value. The choice is fixed once the link is made, applies to every matrix the link reaches (11.2), and is off for a link made from a canvas diagram. The links listed under Share say which they do. Limit to this diagram, embedding, revoking and turning sharing off work as for any diagram (11.2, 11.5, 11.6) |
 
 ## 12. Import and export
 

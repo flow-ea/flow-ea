@@ -916,11 +916,12 @@ export function buildApp(deps: {
   }));
   app.get(`${S}/w/diagrams/:id/matrix`, (req) => inShare(req, async (tx, link) => {
     await sharing.assertReachable(tx, link, dId(req));
-    return diagrams.matrixForDiagram(tx, link.workspaceId, dId(req), requests.matrixQuery.parse(req.query));
+    // People's names are shown only if the link's maker chose so (11.7).
+    return diagrams.matrixForDiagram(tx, link.workspaceId, dId(req), requests.matrixQuery.parse(req.query), { hidePeople: !link.showPeople });
   }));
   app.post(`${S}/w/diagrams/:id/matrix`, (req) => inShare(req, async (tx, link) => {
     await sharing.assertReachable(tx, link, dId(req));
-    return diagrams.matrixForDiagram(tx, link.workspaceId, dId(req), matrixRead.parse(req.body));
+    return diagrams.matrixForDiagram(tx, link.workspaceId, dId(req), matrixRead.parse(req.body), { hidePeople: !link.showPeople });
   }));
   app.post(`${S}/w/diagrams/:id/matrix/cell`, (req) => inShare(req, async (tx, link) => {
     await sharing.assertReachable(tx, link, dId(req));

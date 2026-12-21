@@ -155,7 +155,8 @@ async function namesOf(tx: Tx, ids: string[]): Promise<Map<string, string>> {
   return new Map((await tx.query('SELECT id, name FROM app.objects WHERE id = ANY($1::uuid[])', [[...new Set(ids)]])).rows.map((r) => [r.id as string, r.name as string]));
 }
 
-export async function readMatrix(tx: Tx, workspaceId: string, view: MatrixSettings, f: MatrixRead) {
+/** `hidePeople` is for a share link that does not show people's names (11.7): their cells show a dot. */
+export async function readMatrix(tx: Tx, workspaceId: string, view: MatrixSettings, f: MatrixRead, opts: { hidePeople?: boolean } = {}) {
   const model = await matrixModel(tx, view);
   const axis = (typeId: string, tree: MatrixTree | null, expansion: MatrixExpansion | undefined, offset: number, q?: string) => {
     const family = familyOf(model.cm.objectTypes, typeId);
@@ -172,7 +173,8 @@ export async function readMatrix(tx: Tx, workspaceId: string, view: MatrixSettin
   const lines = await placedLines(tx, workspaceId, model, view, options, rows.members, columns.members);
   const isOwn = (l: (typeof lines)[number]) => l.rowEnd === l.rowId && l.columnEnd === l.columnId;
   const viaNames = await namesOf(tx, lines.filter(isOwn).map((l) => l.viaObjectId));
-  const attribute = await cellAttributeOf(tx, model, view);
+  const chosen = await cellAttributeOf(tx, model, view);
+  const attribute = chosen && !(opts.hidePeople && chosen.type === 'user') ? chosen : null;
   const valueOf = (c: { attributes: Record<string, unknown> }) => (attribute ? c.attributes?.[attribute.key] : undefined);
   const named = await valueNames(tx, workspaceId, attribute, cells.map(valueOf));
   /** A cell's value, with the name of the member or object it refers to. Absent when the relationship has none. */

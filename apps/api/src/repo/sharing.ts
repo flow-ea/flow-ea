@@ -14,10 +14,10 @@ import { notFound } from '../errors.js';
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** A link as its token resolves, which is all an anonymous request is allowed to know. */
-export interface ResolvedShare { id: string; orgId: string; workspaceId: string; diagramId: string; limitToDiagram: boolean; view: ShareView | null }
+export interface ResolvedShare { id: string; orgId: string; workspaceId: string; diagramId: string; limitToDiagram: boolean; view: ShareView | null; showPeople: boolean }
 
 const toLink = (r: any): ShareLink => ({
-  id: r.id, diagramId: r.diagram_id, limitToDiagram: r.limit_to_diagram, view: r.view && Object.keys(r.view).length ? r.view : null,
+  id: r.id, diagramId: r.diagram_id, limitToDiagram: r.limit_to_diagram, view: r.view && Object.keys(r.view).length ? r.view : null, showPeople: r.show_people,
   createdBy: r.created_by, createdByName: r.created_by_name ?? null, createdAt: r.created_at,
 });
 
@@ -41,16 +41,16 @@ export function opsForShare(ops: unknown[]): unknown[] {
 }
 
 /** What the change log keeps of a link. Never the token or its hash. */
-const historyOf = (l: ShareLink) => ({ diagramId: l.diagramId, limitToDiagram: l.limitToDiagram });
+const historyOf = (l: ShareLink) => ({ diagramId: l.diagramId, limitToDiagram: l.limitToDiagram, showPeople: l.showPeople });
 
-export async function createShareLink(tx: Tx, ctx: Ctx, workspaceId: string, diagramId: string, i: { limitToDiagram: boolean; view: ShareView | null }) {
+export async function createShareLink(tx: Tx, ctx: Ctx, workspaceId: string, diagramId: string, i: { limitToDiagram: boolean; view: ShareView | null; showPeople: boolean }) {
   const { rows: [d] } = await tx.query('SELECT id FROM app.diagrams WHERE id = $1 AND workspace_id = $2', [diagramId, workspaceId]);
   if (!d) throw notFound('Diagram');
   const token = randomBytes(32).toString('base64url');
   const { rows: [r] } = await tx.query(
-    `INSERT INTO app.share_links (org_id, workspace_id, diagram_id, token_hash, limit_to_diagram, view, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-    [ctx.orgId, workspaceId, diagramId, hashToken(token), i.limitToDiagram, JSON.stringify(i.view ?? {}), ctx.userId],
+    `INSERT INTO app.share_links (org_id, workspace_id, diagram_id, token_hash, limit_to_diagram, view, show_people, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+    [ctx.orgId, workspaceId, diagramId, hashToken(token), i.limitToDiagram, JSON.stringify(i.view ?? {}), i.showPeople, ctx.userId],
   );
   const link = toLink(r);
   await recordChange(tx, ctx, { kind: 'share_link', id: link.id, workspaceId, action: 'created', after: historyOf(link) });
@@ -95,7 +95,7 @@ export async function resolveShare(db: Db, token: string): Promise<ResolvedShare
   if (!r) return null;
   return {
     id: r.id, orgId: r.org_id, workspaceId: r.workspace_id, diagramId: r.diagram_id, limitToDiagram: r.limit_to_diagram,
-    view: r.view && Object.keys(r.view).length ? r.view : null,
+    view: r.view && Object.keys(r.view).length ? r.view : null, showPeople: r.show_people,
   };
 }
 

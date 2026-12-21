@@ -14,12 +14,15 @@ const embedFor = (token: string) => `<iframe src="${linkFor(token)}?embed=1" wid
 
 /**
  * Makes and revokes share links (11.1, 11.2, 11.6). Only a hash of a link is kept, so its address
- * is shown once, when it is made, and a lost one is replaced with a new link.
+ * is shown once, when it is made, and a lost one is replaced with a new link. A canvas passes where
+ * it is looking. A matrix passes nothing, since it opens with its saved view, and offers to show
+ * people's names in its cells (11.7).
  */
-export function ShareButton({ diagramId, view }: { diagramId: string; view: () => ShareView }) {
+export function ShareButton({ diagramId, view, matrix = false }: { diagramId: string; view?: () => ShareView; matrix?: boolean }) {
   const { W } = useSession();
   const [open, setOpen] = useState(false);
   const [limit, setLimit] = useState(true);
+  const [showPeople, setShowPeople] = useState(false);
   const [made, setMade] = useState<string | null>(null);
   const a = useAction();
   const links = useQuery({
@@ -27,14 +30,16 @@ export function ShareButton({ diagramId, view }: { diagramId: string; view: () =
     queryFn: () => api.get<ShareLink[]>(`${W}/diagrams/${diagramId}/share-links`),
     enabled: open,
   });
-  const close = () => { setOpen(false); setMade(null); a.clear(); };
+  const close = () => { setOpen(false); setMade(null); setShowPeople(false); a.clear(); };
 
   return (
     <>
       <button title={tr('Share a read-only live view of this diagram')} onClick={() => setOpen(true)}><Share2 size={16} aria-hidden /> {tr('Share')}</button>
       {open && (
         <Modal title={tr('Share this diagram')} wide onClose={close}>
-          <p>{tr('Anyone with the link sees this diagram as it changes, without signing in. They cannot edit it or open object details. It opens where you are looking now.')}</p>
+          <p>{matrix
+            ? tr('Anyone with the link sees this matrix without signing in, as it is when they open or reload the page. They cannot edit it or open object details. It opens with the filters and open parents saved with the matrix.')
+            : tr('Anyone with the link sees this diagram as it changes, without signing in. They cannot edit it or open object details. It opens where you are looking now.')}</p>
           {made ? (
             <div className="share-made">
               <label>
@@ -57,7 +62,7 @@ export function ShareButton({ diagramId, view }: { diagramId: string; view: () =
             <form onSubmit={(e) => {
               e.preventDefault();
               void a.run(async () => {
-                const link = await api.post<ShareLink & { token: string }>(`${W}/diagrams/${diagramId}/share-links`, { limitToDiagram: limit, view: view() });
+                const link = await api.post<ShareLink & { token: string }>(`${W}/diagrams/${diagramId}/share-links`, { limitToDiagram: limit, view: view?.() ?? null, showPeople });
                 setMade(link.token);
               });
             }}>
@@ -66,6 +71,17 @@ export function ShareButton({ diagramId, view }: { diagramId: string; view: () =
                 {tr('Limit to this diagram')}
               </label>
               <p className="muted hint">{limit ? tr('Viewers stay on this diagram.') : tr('Viewers can also open other diagrams in this workspace from this one.')}</p>
+              {matrix && (
+                <>
+                  <label className="check">
+                    <input type="checkbox" checked={showPeople} onChange={(e) => setShowPeople(e.target.checked)} />
+                    {tr("Show people's names")}
+                  </label>
+                  <p className="muted hint">{showPeople
+                    ? tr('Cells showing a person show their name to viewers.')
+                    : tr('Cells showing a person show a dot to viewers. This cannot be changed once the link is made.')}</p>
+                </>
+              )}
               <ErrorMessage error={a.error} />
               <div className="row"><button className="primary" disabled={a.busy}>{tr('Create link')}</button></div>
             </form>
@@ -79,6 +95,7 @@ export function ShareButton({ diagramId, view }: { diagramId: string; view: () =
                   <span>
                     {tr('Made by {{name}} on {{date}}', { name: l.createdByName ?? tr('someone'), date: formatDateTime(l.createdAt) })}
                     <span className="muted"> · {l.limitToDiagram ? tr('this diagram only') : tr('can open other diagrams')}</span>
+                    {matrix && <span className="muted"> · {l.showPeople ? tr("shows people's names") : tr("hides people's names")}</span>}
                   </span>
                   <button className="danger" onClick={() => void a.run(() => api.del(`${W}/share-links/${l.id}`))}>{tr('Revoke')}</button>
                 </li>

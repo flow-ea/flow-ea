@@ -1164,6 +1164,38 @@ describe('diagrams: show related, drill-down and other views', () => {
     ok(await change({ cellAttributeId: note, rowQ: 'App' }));
   });
 
+  it('11.7: a share link to a matrix shows people\'s names only if its maker chose so, on every matrix it reaches', async () => {
+    const s = await setup('mp-');
+    const owner = ok(await s.admin.post(`${s.M}/relationship-types/${s.realises}/attributes`, { name: 'Owner', type: 'user' }), 201).id as string;
+    const level = ok(await s.admin.post(`${s.M}/relationship-types/${s.realises}/attributes`, { name: 'Level', type: 'single_select', options: ['Low', 'High'] }), 201).id as string;
+    const member = (ok(await s.admin.get(`/api/orgs/${s.org}/members`)) as { id: string; name: string }[])[0]!;
+    const a = await s.object(s.application, 'App');
+    const c = await s.object(s.capability, 'Cap');
+    ok(await s.architect.post(`${s.W}/relationships`, { relationshipTypeId: s.realises, sourceId: a.id, targetId: c.id, attributes: { owner: member.id, level: 'High' } }), 201);
+    const matrix = (cellAttributeId: string) => ({ rowTypeId: s.application, columnTypeId: s.capability, relationshipTypeIds: [s.realises], cellAttributeId });
+    const people = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'People', diagramTypeId: s.matrix, matrix: matrix(owner) }), 201).id as string;
+    const levels = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'Levels', diagramTypeId: s.matrix, matrix: matrix(level) }), 201).id as string;
+    const link = async (body: object) => ok(await s.architect.post(`${s.W}/diagrams/${people}/share-links`, body), 201);
+    const read = async (token: string, id: string) => ok(await s.viewer.get(`/api/share/${token}/w/diagrams/${id}/matrix`));
+
+    const hidden = await link({ limitToDiagram: false });
+    expect(hidden.showPeople).toBe(false);
+    const seen = await read(hidden.token, people);
+    expect(seen.cellAttribute).toBeNull();
+    expect(seen.cells[0]).not.toHaveProperty('value');
+    expect(seen.cells[0]).not.toHaveProperty('valueName');
+    // Other values still show.
+    expect((await read(hidden.token, levels)).cells[0]).toMatchObject({ value: 'High' });
+
+    const shown = await link({ limitToDiagram: false, showPeople: true });
+    expect((await read(shown.token, people)).cells[0]).toMatchObject({ value: member.id, valueName: member.name });
+    expect((await read(shown.token, levels)).cells[0]).toMatchObject({ value: 'High' });
+    // Members see names whatever any link says, and the list says which links show them.
+    expect((ok(await s.viewer.get(`${s.W}/diagrams/${people}/matrix`))).cells[0]).toMatchObject({ valueName: member.name });
+    const listed = ok(await s.architect.get(`${s.W}/diagrams/${people}/share-links`)) as { id: string; showPeople: boolean }[];
+    expect(Object.fromEntries(listed.map((l) => [l.id, l.showPeople]))).toEqual({ [hidden.id]: false, [shown.id]: true });
+  });
+
   it('3.42: a collapsed parent gathers what is beneath it, and gives it back when expanded', async () => {
     const s = await setup('mh-');
     const tree = { relationshipTypeId: s.broader, parentIsSource: true };

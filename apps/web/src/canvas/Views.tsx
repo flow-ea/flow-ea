@@ -12,6 +12,7 @@ import { useSession, type ModelObject } from '../session';
 import { ThemeSelect, useTheme, type Theme } from '../theme';
 import './canvas.css';
 import { exportElementImage } from './exportImage';
+import { ShareButton } from './ShareDialog';
 import { paintValues, type CellAttribute, type Legend } from './matrixValues';
 import { ExportMenu } from './ExportMenu';
 import type { DiagramInfo } from './useDiagram';
@@ -24,8 +25,12 @@ function ObjectLink({ id, children }: { id: string; children: React.ReactNode })
   return shared ? <>{children}</> : <Link to={`/objects/${id}`}>{children}</Link>;
 }
 
-function ViewFrame({ info, typeName, children, onImage }: { info: DiagramInfo; typeName: string; children: React.ReactNode; onImage: (format: 'png' | 'svg', theme: Theme) => Promise<void> }) {
-  const { W, shared } = useSession();
+function ViewFrame({ info, typeName, children, onImage, share = false }: {
+  info: DiagramInfo; typeName: string; children: React.ReactNode; onImage: (format: 'png' | 'svg', theme: Theme) => Promise<void>;
+  /** Offers a share link (11.7). Only a matrix does so far. */
+  share?: boolean;
+}) {
+  const { W, shared, canDraw } = useSession();
   useEffect(() => { void api.post(`${W}/diagrams/${info.id}/view`).catch(() => undefined); }, [W, info.id]);
   return (
     <main className="view-page">
@@ -33,6 +38,7 @@ function ViewFrame({ info, typeName, children, onImage }: { info: DiagramInfo; t
         {!shared && <Link to="/diagrams" aria-label={tr('Back to diagrams')} title={tr('Back to diagrams')}><ArrowLeft size={16} aria-hidden /></Link>}
         <div className="canvas-title"><strong>{info.name}</strong><span className="muted">{typeName}</span></div>
         <span className="spacer" />
+        {share && canDraw && !shared && <ShareButton diagramId={info.id} matrix />}
         {!shared && <ExportMenu diagramId={info.id} name={info.name} onImage={onImage} />}
         <ThemeSelect />
       </header>
@@ -271,7 +277,7 @@ export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: 
   return (
     <ViewFrame
       info={info} typeName={tr('Matrix of {{rows}} and {{columns}}', { rows: typeName(view.rowTypeId), columns: typeName(view.columnTypeId) })}
-      onImage={(format, t) => exportElementImage(table.current!, format, t, theme, info.name)}
+      onImage={(format, t) => exportElementImage(table.current!, format, t, theme, info.name)} share
     >
       <div className="row filters">
         <label><span className="sr-only">{tr('Filter rows')}</span><input type="search" maxLength={200} placeholder={tr('Filter {{name}}', { name: typeName(view.rowTypeId) })} value={rowQ} onChange={(e) => { setRowQ(e.target.value); setRowOffset(0); }} /></label>
