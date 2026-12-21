@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withTx } from '../src/db.js';
 import { ok, seedOrg, startTestApp, type TestApp } from './helpers.js';
@@ -343,6 +344,60 @@ describe('undo', () => {
       expect((await s.admin.post(`${s.W}/diagrams/${d.id}/ops`, { ops: [{ op: 'set_card_attributes', objectId: app, keys }] })).status).toBe(400);
     }
     expect((await s.viewer.post(`${s.W}/diagrams/${d.id}/ops`, { ops: [{ op: 'set_card_attributes', objectId: app, keys: ['owner'] }] })).status).toBe(403);
+  });
+
+  it('3.43: adds callouts to a card on one diagram, showing an attribute or a note, and moves, changes, undoes and deletes them', async () => {
+    const s = await setup('u342-');
+    const cost = ok(await s.admin.post(`${s.M}/object-types/${s.app}/attributes`, { name: 'Annual cost', type: 'number' }), 201);
+    const steward = ok(await s.admin.post(`${s.M}/object-types/${s.app}/attributes`, { name: 'Steward', type: 'user' }), 201);
+    const app = await s.object(s.app, 'CRM');
+    const tech = await s.object(s.tech, 'Postgres');
+    const d = await s.diagram();
+    ok(await s.ops(d.id, [place(app)]));
+    const callouts = async () => (await s.load(d.id)).diagram.settings.callouts;
+    expect(await callouts()).toEqual({});
+    const a = randomUUID();
+    const n = randomUUID();
+    const attr = { objectId: app, attribute: cost.key, dx: 280, dy: 0 };
+    const added = ok(await s.ops(d.id, [
+      { op: 'set_callout', id: a, callout: attr },
+      { op: 'set_callout', id: n, callout: { objectId: app, text: '  Retire in Q3 ', dx: 280, dy: 60 } },
+    ]));
+    expect(added.inverse).toEqual([{ op: 'set_callout', id: n, callout: null }, { op: 'set_callout', id: a, callout: null }]);
+    const note = { objectId: app, text: 'Retire in Q3', dx: 280, dy: 60 };
+    expect(await callouts()).toEqual({ [a]: attr, [n]: note });
+    // A note is kept with the diagram, and is no part of the object.
+    expect(JSON.stringify(ok(await s.viewer.get(`${s.W}/objects/${app}`)))).not.toContain('Retire');
+
+    const moved = ok(await s.ops(d.id, [{ op: 'set_callout', id: a, callout: { ...attr, dx: 300, dy: -40 } }]));
+    expect(moved.inverse).toEqual([{ op: 'set_callout', id: a, callout: attr }]);
+    const changed = ok(await s.ops(d.id, [{ op: 'set_callout', id: n, callout: { objectId: app, text: 'Keep', dx: 280, dy: 60 } }]));
+    expect(changed.inverse).toEqual([{ op: 'set_callout', id: n, callout: note }]);
+
+    // Taking the card off keeps its callouts for when it comes back. None can be added meanwhile, but one there can change, as undo does.
+    ok(await s.ops(d.id, [{ op: 'remove_object', objectId: app }]));
+    expect(Object.keys(await callouts())).toHaveLength(2);
+    expect((await s.ops(d.id, [{ op: 'set_callout', id: randomUUID(), callout: attr }])).status).toBe(422);
+    ok(await s.ops(d.id, moved.inverse));
+    ok(await s.ops(d.id, [place(app)]));
+
+    const deleted = ok(await s.ops(d.id, [{ op: 'set_callout', id: a, callout: null }]));
+    expect(deleted.inverse).toEqual([{ op: 'set_callout', id: a, callout: attr }]);
+    expect(Object.keys(await callouts())).toEqual([n]);
+
+    // Only an attribute the object has, and not a person or reference, on a card on the diagram, staying on its card.
+    for (const callout of [
+      { ...attr, attribute: steward.key }, { ...attr, attribute: 'nothing' }, { ...attr, objectId: tech }, { ...attr, objectId: randomUUID() },
+    ]) {
+      expect((await s.ops(d.id, [{ op: 'set_callout', id: randomUUID(), callout }])).status).toBe(422);
+    }
+    expect((await s.ops(d.id, [{ op: 'set_callout', id: n, callout: { ...note, objectId: tech } }])).status).toBe(422);
+    for (const callout of [
+      { ...attr, text: 'Both' }, { objectId: app, dx: 0, dy: 0 }, { ...note, text: '   ' }, { ...note, text: 'x'.repeat(501) }, { ...attr, dx: 'right' },
+    ]) {
+      expect((await s.ops(d.id, [{ op: 'set_callout', id: randomUUID(), callout }])).status).toBe(400);
+    }
+    expect((await s.viewer.post(`${s.W}/diagrams/${d.id}/ops`, { ops: [{ op: 'set_callout', id: randomUUID(), callout: note }] })).status).toBe(403);
   });
 
     it('keeps a removed edge removed when an object is undone back', async () => {

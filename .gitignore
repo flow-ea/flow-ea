@@ -10,3 +10,4 @@ backups/
 
 .claude/worktrees/
 .astro/
+.claude/settings.local.json

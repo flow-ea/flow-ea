@@ -22,7 +22,7 @@ On a Mac, use **Cmd** in place of **Ctrl**.
 | **Ctrl+Z** | Undo a layout change |
 | **Ctrl+Y** or **Ctrl+Shift+Z** | Redo |
 | **Ctrl+D** | Duplicate the selection |
-| **Delete** or **Backspace** | Remove the selection from this diagram |
+| **Delete** or **Backspace** | Remove the selection from this diagram. A selected callout is deleted |
 | **Shift+C** | Frame the selection |
 | **Ctrl+Shift+C** | Frame everything |
 | **\\** | Hide or show the panels |

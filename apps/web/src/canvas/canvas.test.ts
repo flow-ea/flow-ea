@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { withoutLinesTo } from '@flow-ea/shared';
 import { depthOf, drawnBoundaryAt, drawnParentAt, isMember, lanesFor, nestedIn, reconcileBoundaries, regroup, renest, withoutBoundary } from './boundaries';
 import { hiddenWithin, nestedLayout } from '@flow-ea/shared';
-import { cardAttributesShown, DEFAULT_DIAGRAM_SETTINGS } from '@flow-ea/shared';
+import { calloutAttributeChoices, cardAttributesShown, DEFAULT_DIAGRAM_SETTINGS } from '@flow-ea/shared';
 import { align, distribute, gridBelow, gridLayout, layeredLayout, type Positioned } from './layout';
 import { applyLocal, type CanvasLayout } from './ops';
 import { endGlyph } from './RelationshipEdge';
@@ -114,6 +114,17 @@ describe('applyLocal', () => {
     const local = applyLocal(start, [{ op: 'set_card_attributes', objectId: 'a', keys: ['tier'] }], rels);
     expect(local.settings.cardAttributes).toEqual({ a: ['tier'] });
     expect(applyLocal(local, [{ op: 'set_card_attributes', objectId: 'a', keys: null }], rels).settings.cardAttributes).toEqual({});
+  });
+
+  it('3.43: a callout is added, moved and deleted locally, and shows any attribute but a person or a reference', () => {
+    const attributes = [{ key: 'notes', type: 'long_text' }, { key: 'owner', type: 'user' }, { key: 'site', type: 'url' }, { key: 'uses', type: 'reference' }, { key: 'cost', type: 'number' }];
+    expect(calloutAttributeChoices(attributes).map((a) => a.key)).toEqual(['notes', 'site', 'cost']);
+    const callout = { objectId: 'a', attribute: 'cost', dx: 280, dy: 0 };
+    const added = applyLocal(start, [{ op: 'set_callout', id: 'c', callout }], rels);
+    expect(added.settings.callouts).toEqual({ c: callout });
+    const moved = applyLocal(added, [{ op: 'set_callout', id: 'c', callout: { ...callout, dx: 300 } }], rels);
+    expect(moved.settings.callouts.c?.dx).toBe(300);
+    expect(applyLocal(moved, [{ op: 'set_callout', id: 'c', callout: null }], rels).settings.callouts).toEqual({});
   });
 
   it('3.39: removing an object takes it out of a drawn boundary, and leaves the settings alone if it was in none', () => {

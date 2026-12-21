@@ -175,6 +175,26 @@ const cardAttributeKeys = z.array(z.string().min(1).max(200)).max(CARD_ATTRIBUTE
 export const cardAttributes = z.record(uuid, cardAttributeKeys)
   .refine((r) => Object.keys(r).length <= 5000, 'Too many cards with chosen attributes');
 
+/** The most callouts one diagram holds, and the longest text one can be typed with (3.43). */
+export const CALLOUTS_MAX = 2000;
+export const CALLOUT_TEXT_MAX = 500;
+const calloutOffset = z.number().finite().min(-1e6).max(1e6);
+/**
+ * A callout on one card on one diagram (3.43): one of the object's attributes, drawn with its current
+ * value, or text typed in, which is kept with the diagram and is not part of the model. `dx` and `dy`
+ * place it from the card's top left corner, so it moves with the card.
+ */
+export const callout = z.object({
+  objectId: uuid,
+  attribute: z.string().min(1).max(200).optional(),
+  text: z.string().trim().min(1, 'Type the callout’s text').max(CALLOUT_TEXT_MAX).optional(),
+  dx: calloutOffset,
+  dy: calloutOffset,
+}).strict().refine((c) => (c.attribute === undefined) !== (c.text === undefined), 'A callout shows either an attribute or text, not both');
+export type Callout = z.infer<typeof callout>;
+/** Callouts on a diagram's cards, by callout id (3.43). */
+export const callouts = z.record(uuid, callout).refine((r) => Object.keys(r).length <= CALLOUTS_MAX, 'Too many callouts on this diagram');
+
 export const diagramSettings = z.object({
   lineShape: z.enum(LINE_SHAPES).default('curved'),
   snapToGrid: z.boolean().default(true),
@@ -200,6 +220,7 @@ export const diagramSettings = z.object({
   /** Labels moved along their lines by hand, by line. A label not listed sits at its line's middle (3.36). */
   lineLabels: z.record(lineKey, lineLabelPosition).refine((r) => Object.keys(r).length <= 20000, 'Too many moved labels').default({}),
   cardAttributes: cardAttributes.default({}),
+  callouts: callouts.default({}),
 }).strict();
 export type DiagramSettings = z.infer<typeof diagramSettings>;
 
@@ -222,6 +243,21 @@ export function withCardAttributes(chosen: DiagramSettings['cardAttributes'], ob
   const next = { ...chosen };
   if (keys === null) delete next[objectId]; else next[objectId] = [...keys];
   return next;
+}
+
+/** The callouts after one is added, changed, or with null deleted. Used by both the canvas and the API (3.43). */
+export function withCallout(all: DiagramSettings['callouts'], id: string, c: Callout | null): DiagramSettings['callouts'] {
+  const next = { ...all };
+  if (c === null) delete next[id]; else next[id] = c;
+  return next;
+}
+
+/**
+ * Attributes a callout can show (3.43): any but people and references, which are ids rather than
+ * text. Long text and web addresses can, since a callout wraps.
+ */
+export function calloutAttributeChoices<A extends { key: string; type: string }>(attributes: readonly A[]): A[] {
+  return attributes.filter((a) => a.type !== 'user' && a.type !== 'reference');
 }
 
 /**
@@ -310,6 +346,8 @@ export const diagramOp = z.discriminatedUnion('op', [
   z.object({ op: z.literal('set_line_label'), line: lineKey, position: lineLabelPosition.nullable() }).strict(),
   /** Chooses the attributes one card shows on this diagram, or with null goes back to its first two (3.41). */
   z.object({ op: z.literal('set_card_attributes'), objectId: id, keys: cardAttributeKeys.nullable() }).strict(),
+  /** Adds a callout to a card on this diagram, changes or moves it, or with null deletes it (3.43). */
+  z.object({ op: z.literal('set_callout'), id, callout: callout.nullable() }).strict(),
 ]);
 export type DiagramOp = z.output<typeof diagramOp>;
 export type DiagramOpInput = z.input<typeof diagramOp>;

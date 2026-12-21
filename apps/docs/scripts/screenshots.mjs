@@ -34,7 +34,7 @@ const objects = await get(`${W}/objects?limit=100`);
 const object = (name) => (objects.items ?? objects).find((o) => o.name === name).id;
 
 /**
- * Each screenshot: the page it shows, what to wait for, and optionally what to do first, which part to keep and the window's size.
+ * Each screenshot: the page it shows, what to wait for, and optionally what to do first, which part to keep (an element, or a box worked out by clip) and the window's size.
  * Names match the documentation page that uses them.
  */
 const SHOTS = [
@@ -45,6 +45,19 @@ const SHOTS = [
   { name: 'diagrams', path: '/diagrams' },
   // With the details panel hidden, the diagram has the room to be read.
   { name: 'canvas', path: () => `/diagrams/${diagram('Acme application landscape')}`, wait: '.react-flow__node', prepare: hideDetails },
+  // Shows Legacy ERP's callouts (3.43), which are hidden until its count is chosen, and keeps the part round them.
+  {
+    name: 'callouts', path: () => `/diagrams/${diagram('Acme application landscape')}`, wait: '.react-flow__node', prepare: async (page) => {
+      await hideDetails(page);
+      await page.getByRole('button', { name: /callouts on Legacy ERP$/ }).click();
+      await page.locator('.react-flow__node-callout').nth(1).waitFor();
+      // Choosing the count selects the card too, whose toolbar would cover a callout, so the selection is cleared.
+      const pane = (await page.locator('.react-flow__pane').boundingBox());
+      await page.mouse.click(pane.x + pane.width / 2, pane.y + pane.height - 120);
+      await page.locator('.react-flow__node.selected').waitFor({ state: 'detached' });
+    },
+    clip: async (page) => around(page, ['.react-flow__node[aria-label$=": Legacy ERP"]', '.react-flow__node-callout'], 40),
+  },
   { name: 'matrix', path: () => `/diagrams/${diagram('Acme application support')}`, wait: 'table.matrix td.gathered', viewport: { width: 1120, height: 540 } },
   {
     name: 'explore', path: '/explore', prepare: async (page) => {
@@ -58,6 +71,17 @@ const SHOTS = [
   { name: 'metamodel', path: '/settings/metamodel' },
   { name: 'settings', path: '/settings' },
 ];
+
+/** The box round everything the selectors find, with a margin, for a screenshot of part of the page. */
+async function around(page, selectors, margin) {
+  const boxes = [];
+  for (const selector of selectors) {
+    for (const l of await page.locator(selector).all()) boxes.push(await l.boundingBox());
+  }
+  const x = Math.min(...boxes.map((b) => b.x)) - margin;
+  const y = Math.min(...boxes.map((b) => b.y)) - margin;
+  return { x, y, width: Math.max(...boxes.map((b) => b.x + b.width)) + margin - x, height: Math.max(...boxes.map((b) => b.y + b.height)) + margin - y };
+}
 
 async function hideDetails(page) {
   // The canvas remembers whether the panel is open, so it may already be hidden.
@@ -96,7 +120,8 @@ for (const shot of SHOTS.filter((s) => !only.length || only.includes(s.name))) {
   // Lets layout, fitting the view and fonts settle.
   await page.waitForTimeout(600);
   const target = shot.element ? page.locator(shot.element).first() : page;
-  await target.screenshot({ path: `${OUT}${shot.name}.png`, animations: 'disabled', caret: 'hide' });
+  const clip = shot.clip ? await shot.clip(page) : undefined;
+  await target.screenshot({ path: `${OUT}${shot.name}.png`, animations: 'disabled', caret: 'hide', ...(clip ? { clip } : {}) });
   console.log(`${shot.name}.png`);
 }
 await browser.close();

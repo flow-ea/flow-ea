@@ -1,6 +1,6 @@
 import {
   CARD_HEIGHT, CARD_WIDTH, DEFAULT_DIAGRAM_SETTINGS, diagramSettings, drawnAsCard, drawsConnector, familyOf, isConnectorType, isKindOf, type MatrixCellQuery, type MatrixRead, type MatrixSettings, placeableTypeIds, type ConnectorLine, type ConnectorModel, type DiagramOp, type DiagramOpInput, type DiagramSettings,
-  type DiagramEdited, type DiagramQuery, type DiagramSort, type DiagramType, diagramOp, connectorChoices, type ResolvedConnector, withLineEnd, withLineLabel, withCardAttributes, withoutMember, withoutLinesTo,
+  type DiagramEdited, type DiagramQuery, type DiagramSort, type DiagramType, diagramOp, connectorChoices, type ResolvedConnector, withLineEnd, withLineLabel, withCardAttributes, withCallout, calloutAttributeChoices, withoutMember, withoutLinesTo,
   HIERARCHY_MAX_CARDS, hierarchicalRelationshipTypes, hierarchyPositions, hierarchyRootTypeIds, walkHierarchy, type HierarchyEnds, type HierarchyLinks, type HierarchyRequest,
   ACCESS, hasAccess, SUBJECT_MAX_CARDS, aroundBox, type NestedPlacement, boundarySize, centreWithin, drawnBoundary, insideBox,
 } from '@flow-ea/shared';
@@ -10,7 +10,7 @@ import { noticeAfterCommit, type Tx } from '../db.js';
 import { AppError, conflict, invalid, notFound } from '../errors.js';
 import { connectorModel, connectorObjectTypes, findLines } from './connectorLines.js';
 import { matrixModel, readMatrix, readMatrixCell } from './matrix.js';
-import { assertWorkspace, getObject, hierarchyChildren, toObject, toRelationship, typeNodes } from './model.js';
+import { assertWorkspace, attributesOf, getObject, hierarchyChildren, toObject, toRelationship, typeNodes } from './model.js';
 import { closeFindingsForDiagram } from './reviews.js';
 import { like, Sql, typeChoiceWhere } from './sql.js';
 
@@ -633,6 +633,24 @@ export async function applyOps(tx: Tx, ctx: Ctx, workspaceId: string, id: string
         const previous = settings.cardAttributes[op.objectId] ?? null;
         settings = diagramSettings.parse({ ...settings, cardAttributes: withCardAttributes(settings.cardAttributes, op.objectId, op.keys) });
         inverse.unshift({ op: 'set_card_attributes', objectId: op.objectId, keys: previous });
+        break;
+      }
+      case 'set_callout': {
+        const previous = settings.callouts[op.id] ?? null;
+        const next = op.callout;
+        if (next) {
+          if (previous && previous.objectId !== next.objectId) throw invalid('A callout stays on the card it was added to');
+          const { rows: [o] } = await tx.query('SELECT object_type_id FROM app.objects WHERE id = $1 AND workspace_id = $2', [next.objectId, workspaceId]);
+          if (!o) throw invalid('That object does not exist in this workspace');
+          // A callout is added to a card on the diagram. One already there can still be changed, as undo does after the card was taken off.
+          if (!previous && !(await isPlaced(next.objectId))) throw invalid('That object is not on this diagram');
+          if (next.attribute !== undefined && next.attribute !== previous?.attribute
+            && !calloutAttributeChoices(await attributesOf(tx, 'object_type_id', o.object_type_id)).some((a) => a.key === next.attribute)) {
+            throw invalid('A callout can show only an attribute its object has, other than a person or a reference');
+          }
+        }
+        settings = diagramSettings.parse({ ...settings, callouts: withCallout(settings.callouts, op.id, next) });
+        inverse.unshift({ op: 'set_callout', id: op.id, callout: previous });
         break;
       }
     }

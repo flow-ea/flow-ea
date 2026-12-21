@@ -906,7 +906,9 @@ export function buildApp(deps: {
     await sharing.assertReachable(tx, link, dId(req));
     const full = await diagrams.loadDiagram(tx, link.workspaceId, dId(req));
     // Drilling down opens other diagrams, which a limited link cannot reach (11.2).
-    return link.limitToDiagram ? { ...full, drill: [], parentDiagram: null } : full;
+    // Callouts are object details, so a share link does not show them (3.43).
+    const shown = { ...full, diagram: { ...full.diagram, settings: sharing.settingsForShare(full.diagram.settings) } };
+    return link.limitToDiagram ? { ...shown, drill: [], parentDiagram: null } : shown;
   }));
   app.get(`${S}/w/diagrams/:id/info`, (req) => inShare(req, async (tx, link) => {
     await sharing.assertReachable(tx, link, dId(req));

@@ -5681,6 +5681,48 @@
                       "format": "uuid"
                     },
                     "default": {}
+                  },
+                  "callouts": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "objectId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "attribute": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "dx": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        },
+                        "dy": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        }
+                      },
+                      "required": [
+                        "objectId",
+                        "dx",
+                        "dy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "propertyNames": {
+                      "format": "uuid"
+                    },
+                    "default": {}
                   }
                 },
                 "additionalProperties": false
@@ -5796,6 +5838,67 @@
               "op",
               "objectId",
               "keys"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "const": "set_callout"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "callout": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "objectId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "attribute": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "dx": {
+                        "type": "number",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      },
+                      "dy": {
+                        "type": "number",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      }
+                    },
+                    "required": [
+                      "objectId",
+                      "dx",
+                      "dy"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "callout"
             ],
             "additionalProperties": false
           }
@@ -6319,6 +6422,48 @@
                 "maxLength": 200
               },
               "maxItems": 2
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "default": {}
+          },
+          "callouts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "objectId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "attribute": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "dx": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000
+                },
+                "dy": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000
+                }
+              },
+              "required": [
+                "objectId",
+                "dx",
+                "dy"
+              ],
+              "additionalProperties": false
             },
             "propertyNames": {
               "format": "uuid"

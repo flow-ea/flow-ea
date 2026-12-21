@@ -1,8 +1,9 @@
 import { CARD_ATTRIBUTES_MAX, cardAttributeChoices, cardAttributesShown, type Boundary, type LineEnd, type ObjectType, type Status } from '@flow-ea/shared';
 import { Handle, NodeResizer, NodeToolbar, Position, type Node, type NodeProps } from '@xyflow/react';
-import { ChevronDown, ChevronRight, CornerLeftUp, CornerRightDown, ExternalLink, Link2, ListChecks, Network, PanelRight, Spline, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, CornerLeftUp, CornerRightDown, ExternalLink, Link2, ListChecks, MessageSquare, MessageSquarePlus, Network, PanelRight, Spline, X } from 'lucide-react';
 import { createContext, memo, useContext, useEffect, useState } from 'react';
 import type { ModelObject } from '../session';
+import { CalloutForm, type CalloutChoice, type CalloutContent, type CalloutView } from './CalloutNode';
 import { iconFor } from './icons';
 import { tr } from '../i18n';
 
@@ -32,6 +33,12 @@ export interface ObjectNodeData extends Record<string, unknown> {
   locked: boolean;
   /** A connector object drawn as a card on this diagram by choice, which can be drawn as lines again (3.38). */
   asConnector?: boolean;
+  /** Its callouts on this diagram (3.43). */
+  callouts: CalloutView[];
+  /** The attributes a callout on it can show, with their values (3.43). */
+  calloutChoices: CalloutChoice[];
+  /** Whether this person has its callouts showing (3.43). */
+  calloutsShown: boolean;
 }
 export type ObjectFlowNode = Node<ObjectNodeData, 'object'>;
 
@@ -61,6 +68,13 @@ export interface CanvasActions {
   renameLine: (line: string, text: string | null) => void;
   /** Chooses the attributes one card shows on this diagram, or with null goes back to its first two (3.41). */
   setCardAttributes: (objectId: string, keys: string[] | null) => void;
+  /** Adds a callout to a card on this diagram, beside the card (3.43). */
+  addCallout: (objectId: string, content: CalloutContent) => void;
+  /** Changes what a callout shows, keeping its place (3.43). */
+  updateCallout: (id: string, content: CalloutContent) => void;
+  removeCallout: (id: string) => void;
+  /** Shows a card's callouts, or hides them, for this person only (3.43). */
+  toggleCallouts: (objectId: string) => void;
   /** Opens another diagram, remembering this one for the way back. */
   openDiagram: (diagramId: string) => void;
   /** Changes a boundary on this diagram, such as a drawn one's label, label corner or colour (3.39). */
@@ -102,6 +116,7 @@ function ObjectNodeView({ id, data, selected }: NodeProps<ObjectFlowNode>) {
         {actions.canEdit && !container && cardAttributeChoices(type.attributes).length > 0 && (
           <CardAttributesMenu objectId={id} object={object} type={type} chosen={chosenAttributes} open={selected ? undefined : false} />
         )}
+        {actions.canEdit && <AddCalloutMenu objectId={id} data={data} open={selected ? undefined : false} />}
         {leanixUrl && <a className="button" href={leanixUrl} target="_blank" rel="noopener noreferrer" title={tr('Open this fact sheet in LeanIX')}><ExternalLink size={15} aria-hidden /> LeanIX</a>}
         {actions.canEdit && !locked && (
           <button onClick={() => actions.remove(id)} title={tr('Remove from this diagram. It stays in the model')}><X size={15} aria-hidden /> {tr('Remove')}</button>
@@ -137,6 +152,7 @@ function ObjectNodeView({ id, data, selected }: NodeProps<ObjectFlowNode>) {
         </div>
         {!container && details.map((d) => <div className="object-detail" key={d} title={d}>{d}</div>)}
       </div>
+      {data.callouts.length > 0 && <CalloutToggle objectId={id} data={data} />}
       {SIDES.map((side) => (
         <Handle key={side} id={side} type="source" position={side} isConnectable={actions.canEdit} />
       ))}
@@ -229,5 +245,46 @@ function CardAttributesMenu({ objectId, object, type, chosen, open: forced }: {
         </div>
       )}
     </div>
+  );
+}
+
+/** The Callout button in a card's toolbar, which opens the form to add one (3.43). */
+function AddCalloutMenu({ objectId, data, open: forced }: { objectId: string; data: ObjectNodeData; open: false | undefined }) {
+  const actions = useContext(CanvasActionsContext)!;
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (forced === false) setOpen(false); }, [forced]);
+  return (
+    <div className="card-attributes">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} title={tr('Add a callout to this card, on this diagram only')}>
+        <MessageSquarePlus size={15} aria-hidden /> {tr('Callout')}
+      </button>
+      {open && (
+        <div className="card-attributes-menu callout-menu nodrag nowheel">
+          <CalloutForm
+            objectName={data.object.name} choices={data.calloutChoices}
+            onSave={(content) => { actions.addCallout(objectId, content); setOpen(false); }} onCancel={() => setOpen(false)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The count of a card's callouts, on its corner (3.43). Callouts are hidden until someone wants them:
+ * choosing the count shows this card's, and choosing it again hides them, for this person only.
+ */
+function CalloutToggle({ objectId, data }: { objectId: string; data: ObjectNodeData }) {
+  const actions = useContext(CanvasActionsContext)!;
+  const { callouts, calloutsShown, object } = data;
+  const count = callouts.length;
+  return (
+    <button
+      className="callout-count nodrag" onClick={() => actions.toggleCallouts(objectId)} aria-pressed={calloutsShown}
+      aria-label={tr('{{count}} callouts on {{name}}', { count, name: object.name })}
+      title={calloutsShown ? tr('Hide this card’s callouts') : tr('Show this card’s callouts')}
+    >
+      <MessageSquare size={11} aria-hidden /> {count}
+    </button>
   );
 }

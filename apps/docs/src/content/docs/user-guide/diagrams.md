@@ -106,6 +106,25 @@ Some attributes are never offered and never shown on a card: **long text**, **we
 
 The choice belongs to that card on that diagram only. Other diagrams showing the same object, and other cards of the same type, are unchanged. It is kept if you take the card off and put it back, others see it straight away, share links show it, and **Undo** reverses it. A card holding other cards, and a subject's boundary, show no attributes, so they have no **Attributes** choice. You need to be able to edit the diagram to choose.
 
+## Add callouts
+
+A callout is a small note beside a card, joined to it by a dotted line. It shows either one of the object's attributes with its current value, such as **Annual cost** over **€120,000**, or a note you type.
+
+To add one, select the card and choose **Callout** from its toolbar:
+
+- **Attribute** lists the object's attributes with their values. Pick one and choose **Add callout**. The callout follows the value: when someone changes the object, the callout changes too. With no value it shows a dash. **Person** and **reference** attributes aren't offered.
+- **Note** takes up to 500 characters of your own. A note belongs to this diagram only. It isn't part of the object, so it doesn't appear in the object's details, in other diagrams or in exports of the model.
+
+A new callout appears to the right of the card. Drag it wherever it reads best: it keeps its place relative to the card, so it moves when the card does. A card can have as many callouts as you like. **Callout** in the card's toolbar is the only way to add one.
+
+Callouts are hidden until you want them. A card with callouts shows how many on its top right corner: choose the count to show that card's callouts, and choose it again to hide them. Showing or hiding them is your own view. It isn't saved and doesn't change what others see. A callout you add shows straight away.
+
+![Legacy ERP's card with two callouts showing: its Criticality, and a note about retiring it](../../../assets/screenshots/callouts.png)
+
+To change what a callout shows, select it and choose **Edit** from its toolbar. To delete it, choose **Delete**, or press **Delete**.
+
+Callouts belong to that card on that diagram only. Changes reach others straight away, wherever they have that card's callouts showing, and **Undo** reverses adding, moving, changing or deleting one. If the attribute a callout shows is removed from the metamodel, the callout disappears. If you take the card off the diagram, its callouts are kept for when you put it back. Share links never show callouts. You need to be able to edit the diagram to add, change or delete callouts. Viewers can show and hide them but can't change them.
+
 ## Draw a relationship
 
 Hover over a card and drag from one of its dots to another card. Dropping anywhere on the card works.

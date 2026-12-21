@@ -57,7 +57,7 @@ async function checkInitiativeWorkspace(tx: Tx, workspaceId: string, objectTypeI
 }
 
 /** A subtype carries its ancestors' attributes as well as its own (1.6), and every type the root's, less those it switched off (1.23, 1.24). */
-async function attributesOf(tx: Tx, column: 'object_type_id' | 'relationship_type_id', typeId: string): Promise<AttributeDef[]> {
+export async function attributesOf(tx: Tx, column: 'object_type_id' | 'relationship_type_id', typeId: string): Promise<AttributeDef[]> {
   if (column === 'relationship_type_id') {
     const { rows } = await tx.query('SELECT * FROM app.attributes WHERE relationship_type_id = $1 ORDER BY position', [typeId]);
     return rows.map(toAttribute);

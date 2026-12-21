@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { ConnectorLine } from '@flow-ea/shared';
 import { onCommitted, withTx, type Db } from './db.js';
-import { resolveShare, assertReachable, type ResolvedShare } from './repo/sharing.js';
+import { resolveShare, assertReachable, opsForShare, type ResolvedShare } from './repo/sharing.js';
 
 /**
  * Live collaboration (N4) and live share links (11.1). A browser opens one socket per diagram it
@@ -111,7 +111,7 @@ export function registerLive(app: FastifyInstance, deps: { pool: Db; identify: (
         for (const v of rooms.get(n.diagramId) ?? []) {
           if (v.orgId !== n.orgId) continue;
           send(v, {
-            type: 'ops', version: n.version, batchId: n.batchId, userId: n.userId, ops: n.ops as never,
+            type: 'ops', version: n.version, batchId: n.batchId, userId: n.userId, ops: (v.share ? opsForShare(n.ops) : n.ops) as never,
             addedRelationships: n.addedRelationships as never, addedConnectors: n.addedConnectors, connectorObjects: n.connectorObjects as never,
           });
         }
