@@ -1,17 +1,18 @@
-import { matrixOptionFits, relationshipTypeOf, usesLeanix, type DiagramSettings, type MatrixExpansion, type MatrixSettings, type MatrixTree, type Metamodel } from '@flow-ea/shared';
+import { matrixOptionFits, relationshipTypeOf, usesLeanix, type AttributeDef, type DiagramSettings, type MatrixExpansion, type MatrixSettings, type MatrixTree, type Metamodel } from '@flow-ea/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown, ChevronRight, Settings2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Modal } from '../components/Modal';
-import { MatrixFields, matrixChoiceReady, matrixRelationships, type MatrixChoice } from '../components/MatrixFields';
+import { cellAttributeTypeOf, MatrixFields, matrixChoiceReady, matrixRelationships, type MatrixChoice } from '../components/MatrixFields';
 import { ErrorMessage, useAction } from '../components/ui';
-import { AttributeValue, PAGE_SIZE } from '../pages/ObjectsPage';
+import { AttributeValue, PAGE_SIZE, showValue } from '../pages/ObjectsPage';
 import { useSession, type ModelObject } from '../session';
 import { ThemeSelect, useTheme, type Theme } from '../theme';
 import './canvas.css';
 import { exportElementImage } from './exportImage';
+import { paintValues, type CellAttribute, type Legend } from './matrixValues';
 import { ExportMenu } from './ExportMenu';
 import type { DiagramInfo } from './useDiagram';
 import { formatNumber, pageStatus, tr } from '../i18n';
@@ -52,7 +53,13 @@ interface MatrixData {
   columns: { items: MatrixObject[]; total: number; levels?: number };
   /** A derived option comes through a connector type (2.18): it can be read here, and is made by drawing. */
   options: { relationshipTypeId: string; label: string; from: 'row' | 'column'; derived?: boolean }[];
-  cells: { relationshipId: string; relationshipTypeId: string; rowId: string; columnId: string; from: 'row' | 'column'; viaObjectId?: string; viaName?: string }[];
+  /** The relationship attribute the cells show, or null for a dot (3.44). */
+  cellAttribute: CellAttribute | null;
+  cells: {
+    relationshipId: string; relationshipTypeId: string; rowId: string; columnId: string; from: 'row' | 'column'; viaObjectId?: string; viaName?: string;
+    /** Its value of the cell attribute, and the name of the member or object a user or reference value names. */
+    value?: unknown; valueName?: string;
+  }[];
   /** What objects beneath a collapsed parent hold, counted by relationship (3.42). */
   gathered: { relationshipTypeId: string; from: 'row' | 'column'; rowId: string; columnId: string; count: number }[];
 }
@@ -124,6 +131,24 @@ function GatheredList({ info, row, column, label, canEdit }: {
   );
 }
 
+/** What the colours of a matrix's cells mean (3.44). It sits inside what an image export takes. */
+function MatrixLegend({ name, legend }: { name: string; legend: Legend }) {
+  return (
+    <div className="matrix-legend" aria-label={tr('Legend')}>
+      <strong>{name}</strong>
+      {legend.kind === 'options'
+        ? legend.entries.map((e) => <span key={e.label} className="matrix-legend-entry"><span className="matrix-swatch" style={{ background: e.background }} aria-hidden />{e.label}</span>)
+        : (
+          <span className="matrix-legend-entry">
+            {formatNumber(legend.low)}
+            <span className="matrix-scale" style={{ background: `linear-gradient(to right, ${legend.from}, ${legend.to})` }} aria-hidden />
+            {formatNumber(legend.high)}
+          </span>
+        )}
+    </div>
+  );
+}
+
 /** Changes the axes of a matrix and the relationships it shows (3.14). */
 function MatrixSettingsDialog({ info, metamodel, view, onSave, onClose }: {
   info: DiagramInfo; metamodel: Metamodel; view: MatrixSettings; onSave: (next: MatrixSettings) => Promise<void>; onClose: () => void;
@@ -133,7 +158,10 @@ function MatrixSettingsDialog({ info, metamodel, view, onSave, onClose }: {
     // Types chosen earlier that no longer join the axes are dropped here, as the grid passes them over.
     const joining = matrixRelationships(metamodel, view).map((r) => r.id);
     const chosen = view.relationshipTypeIds.filter((id) => joining.includes(id));
-    return { rowTypeId: view.rowTypeId, columnTypeId: view.columnTypeId, relationshipTypeIds: chosen.length ? chosen : null, rowTree: view.rowTree, columnTree: view.columnTree };
+    const choice = { rowTypeId: view.rowTypeId, columnTypeId: view.columnTypeId, relationshipTypeIds: chosen.length ? chosen : null, rowTree: view.rowTree, columnTree: view.columnTree, cellAttributeId: null };
+    // So is an attribute the matrix can no longer show, which the grid shows as dots.
+    const holder = cellAttributeTypeOf(metamodel, choice);
+    return { ...choice, cellAttributeId: holder?.attributes.some((d) => d.id === view.cellAttributeId) ? view.cellAttributeId : null };
   });
   return (
     <Modal title={tr('Axes and relationships')} onClose={onClose}>
@@ -143,7 +171,7 @@ function MatrixSettingsDialog({ info, metamodel, view, onSave, onClose }: {
         void a.run(() => onSave({
           rowTypeId: value.rowTypeId, columnTypeId: value.columnTypeId, relationshipTypeIds: value.relationshipTypeIds ?? [],
           rowQ: value.rowTypeId === view.rowTypeId ? view.rowQ : '', columnQ: value.columnTypeId === view.columnTypeId ? view.columnQ : '',
-          rowTree: value.rowTree, columnTree: value.columnTree,
+          rowTree: value.rowTree, columnTree: value.columnTree, cellAttributeId: value.cellAttributeId,
         })).then((done) => { if (done) onClose(); });
       }}>
         <MatrixFields metamodel={metamodel} diagramTypeId={info.diagramTypeId} value={value} onChange={setValue} />
@@ -226,6 +254,18 @@ export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: 
     if (existing.length === 0 && beneath(row.id, column.id).length === 0 && creatable.length === 1) void create(row.id, column.id, creatable[0]!);
     else setCell({ row, column });
   };
+  const attribute = data?.cellAttribute ?? null;
+  const painter = useMemo(() => {
+    if (!data?.cellAttribute) return null;
+    const names = new Map(data.cells.filter((c) => c.valueName !== undefined).map((c) => [String(c.value), c.valueName!]));
+    const { type } = data.cellAttribute;
+    const words = (v: unknown) => (type === 'user' || type === 'reference' ? names.get(String(v)) ?? tr('Not found')
+      : type === 'number' && typeof v === 'number' ? formatNumber(v) : showValue({ type } as AttributeDef, v));
+    return paintValues(data.cellAttribute, data.cells.map((c) => c.value), words);
+  }, [data]);
+  const valued = (cells: MatrixData['cells']) => cells.find((c) => c.value !== undefined && c.value !== null);
+  /** A relationship's name, with its value of the cell attribute after it. */
+  const described = (c: MatrixData['cells'][number]) => (painter && c.value !== undefined && c.value !== null ? `${label(c)} (${attribute!.name}: ${painter.paint(c.value).text})` : label(c));
   const open = cell && data ? { ...cell, existing: at(cell.row.id, cell.column.id) } : null;
   const free = open ? creatableAt(open.row, open.column).filter((o) => !open.existing.some((e) => e.relationshipTypeId === o.relationshipTypeId && e.from === o.from)) : [];
   return (
@@ -250,7 +290,7 @@ export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: 
       <ErrorMessage error={m.error ?? a.error} />
       <div className="matrix-scroll">
         <div ref={table} className="matrix-capture">
-          <table className="matrix">
+          <table className={attribute ? 'matrix values' : 'matrix'}>
             <thead>
               <tr>
                 <th scope="col"><span className="sr-only">{tr('Row')}</span></th>
@@ -271,12 +311,15 @@ export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: 
                     const here = at(r.id, c.id);
                     const gathered = beneath(r.id, c.id);
                     const count = gathered.reduce((n, g) => n + g.count, 0);
-                    const text = [...here.map(label), ...gathered.map((g) => tr('{{relationship}} ({{number, number}} beneath)', { relationship: label(g), number: g.count }))].join(', ');
+                    const text = [...here.map(described), ...gathered.map((g) => tr('{{relationship}} ({{number, number}} beneath)', { relationship: label(g), number: g.count }))].join(', ');
                     // A dot is the two objects' own relationship, and a number counts those held beneath a collapsed parent with it.
-                    const mark = count ? formatNumber(count + here.length) : here.length ? '●' : '';
+                    // With a cell attribute (3.44), a relationship holding a value shows it instead, coloured if it can be.
+                    const shown = !count && painter ? valued(here) : undefined;
+                    const paint = shown ? painter!.paint(shown.value) : null;
+                    const mark = count ? formatNumber(count + here.length) : paint ? paint.text : here.length ? '●' : '';
                     const name = tr('{{row}} and {{column}}: {{relationships}}', { row: r.name, column: c.name, relationships: text || tr('not related') });
                     return (
-                      <td key={c.id} className={`${here.length ? 'filled' : ''} ${count ? 'gathered' : ''}`.trim()}>
+                      <td key={c.id} className={`${here.length ? 'filled' : ''} ${count ? 'gathered' : ''} ${paint ? 'valued' : ''}`.replace(/\s+/g, ' ').trim()} style={paint?.background ? { background: paint.background } : undefined}>
                         {(canEdit && (here.length > 0 || creatableAt(r, c).length > 0)) || count > 0 || here.some((x) => x.viaObjectId)
                           ? <button aria-label={name} title={name} onClick={() => clickCell(r, c)}>{mark}</button>
                           : <span aria-label={name} title={name}>{mark}</span>}
@@ -287,6 +330,7 @@ export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: 
               ))}
             </tbody>
           </table>
+          {attribute && painter?.legend && <MatrixLegend name={attribute.name} legend={painter.legend} />}
         </div>
       </div>
       {data && (data.rows.total > LIMIT || data.columns.total > LIMIT) && (
@@ -321,7 +365,7 @@ export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: 
             </div>
           ) : (
             <div className="row" key={e.relationshipId}>
-              <span>{label(e)}</span>
+              <span>{described(e)}</span>
               {canEdit && <button className="danger" onClick={() => void a.run(async () => { await api.del(`${W}/relationships/${e.relationshipId}`); await refresh(); setCell(null); })}>{tr('Delete from the model')}</button>}
             </div>
           ))}

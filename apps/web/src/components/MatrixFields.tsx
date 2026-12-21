@@ -1,10 +1,14 @@
-import { derivedRelationshipTypes, isKindOf, matrixHierarchies, matrixOptions, type MatrixAxes, type MatrixTree, type Metamodel } from '@flow-ea/shared';
+import { derivedRelationshipTypes, isKindOf, matrixCellAttributeType, matrixHierarchies, matrixOptions, type MatrixAxes, type MatrixTree, type Metamodel } from '@flow-ea/shared';
 import { Field } from './ui';
 import { tr } from '../i18n';
 
 /** What a matrix joins (3.14). `relationshipTypeIds` is null for every relationship between the axes, including ones defined later. */
-export interface MatrixChoice extends MatrixAxes { relationshipTypeIds: string[] | null; rowTree: MatrixTree | null; columnTree: MatrixTree | null }
-export const EMPTY_MATRIX: MatrixChoice = { rowTypeId: '', columnTypeId: '', relationshipTypeIds: null, rowTree: null, columnTree: null };
+export interface MatrixChoice extends MatrixAxes {
+  relationshipTypeIds: string[] | null; rowTree: MatrixTree | null; columnTree: MatrixTree | null;
+  /** The relationship attribute the cells show, or null for a dot (3.44). */
+  cellAttributeId: string | null;
+}
+export const EMPTY_MATRIX: MatrixChoice = { rowTypeId: '', columnTypeId: '', relationshipTypeIds: null, rowTree: null, columnTree: null, cellAttributeId: null };
 
 /** The relationship types that can join the axes, each once, worded as in the catalogue's tree. */
 export function matrixRelationships(m: Metamodel, axes: MatrixAxes): { id: string; label: string; derived: boolean }[] {
@@ -14,6 +18,14 @@ export function matrixRelationships(m: Metamodel, axes: MatrixAxes): { id: strin
   const stored = [...m.relationshipTypes].sort((a, b) => a.name.localeCompare(b.name));
   const found = new Map(matrixOptions(m.objectTypes, [...stored, ...derived], axes).map((o) => [o.type.id, o.type]));
   return [...found.values()].map((r) => ({ id: r.id, label: `${typeName(r.sourceTypeId)} ${r.name} ${typeName(r.targetTypeId)}`, derived: derived.some((d) => d.id === r.id) }));
+}
+
+/** The relationship type whose attributes the cells can show: the only one the matrix shows, unless it is derived (3.44). */
+export function cellAttributeTypeOf(m: Metamodel, c: MatrixChoice) {
+  const all = matrixRelationships(m, c);
+  const shown = c.relationshipTypeIds === null ? all : all.filter((r) => c.relationshipTypeIds!.includes(r.id));
+  const id = matrixCellAttributeType(shown.map((r) => ({ type: r })));
+  return id ? m.relationshipTypes.find((t) => t.id === id) : undefined;
 }
 
 /** Whether the choice can be saved: both axes, and at least one relationship unless all of them are shown. */
@@ -55,7 +67,10 @@ export function MatrixFields({ metamodel, diagramTypeId, value, onChange, error 
   const relationships = matrixRelationships(metamodel, value);
   const chosen = value.relationshipTypeIds;
   // Another type on an axis brings other relationships, so the choice starts again from all of them.
-  const axis = (next: Partial<MatrixChoice>) => onChange({ ...value, ...next, relationshipTypeIds: null });
+  // Other relationships may not hold the attribute the cells show, so that goes back to a dot too.
+  const axis = (next: Partial<MatrixChoice>) => onChange({ ...value, ...next, relationshipTypeIds: null, cellAttributeId: null });
+  const relate = (relationshipTypeIds: string[] | null) => onChange({ ...value, relationshipTypeIds, cellAttributeId: null });
+  const holder = cellAttributeTypeOf(metamodel, value);
   const options = axisTypes.map((t) => <option key={t.id} value={t.id}>{t.pluralName}</option>);
   return (
     <>
@@ -72,18 +87,26 @@ export function MatrixFields({ metamodel, diagramTypeId, value, onChange, error 
         <fieldset className="choices">
           <legend>{tr('Relationships to show')}</legend>
           <label className="check">
-            <input type="checkbox" checked={chosen === null} onChange={(e) => onChange({ ...value, relationshipTypeIds: e.target.checked ? null : [] })} /> {tr('All relationships between them')}
+            <input type="checkbox" checked={chosen === null} onChange={(e) => relate(e.target.checked ? null : [])} /> {tr('All relationships between them')}
           </label>
           {chosen !== null && relationships.map((r) => (
             <label className="check" key={r.id}>
               <input
                 type="checkbox" checked={chosen.includes(r.id)}
-                onChange={(e) => onChange({ ...value, relationshipTypeIds: e.target.checked ? [...chosen, r.id] : chosen.filter((id) => id !== r.id) })}
+                onChange={(e) => relate(e.target.checked ? [...chosen, r.id] : chosen.filter((id) => id !== r.id))}
               /> {r.label} {r.derived && <span className="badge">{tr('Derived')}</span>}
             </label>
           ))}
           {chosen?.length === 0 && <span className="hint">{tr('Tick at least one relationship.')}</span>}
         </fieldset>
+      )}
+      {holder && holder.attributes.length > 0 && (
+        <Field label={tr('Cells show')} hint={tr('Values of single select, yes or no and number attributes are coloured, with a legend.')}>
+          <select value={value.cellAttributeId ?? ''} onChange={(e) => onChange({ ...value, cellAttributeId: e.target.value || null })}>
+            <option value="">{tr('A dot')}</option>
+            {holder.attributes.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </Field>
       )}
     </>
   );

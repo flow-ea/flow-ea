@@ -53,6 +53,15 @@ export function shownMatrixOptions<R extends Ends>(options: readonly MatrixOptio
   return shown.length ? shown : [...options];
 }
 
+/**
+ * The relationship type whose attribute a matrix's cells can show (3.44): the only one it shows, and
+ * not one read through a connector type (2.18), which has no attributes of its own. Null otherwise.
+ */
+export function matrixCellAttributeType(shown: readonly { type: { id: string; derived?: boolean } }[]): string | null {
+  const ids = new Set(shown.map((o) => o.type.id));
+  return ids.size === 1 && !shown[0]!.type.derived ? shown[0]!.type.id : null;
+}
+
 /** An object counted on an axis: its type, and the row or column that stands for it, which is itself or a collapsed parent. */
 export interface MatrixMember { objectTypeId: string; cell: string }
 

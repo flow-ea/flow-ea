@@ -13,7 +13,7 @@ In **Diagrams**, choose **New diagram**, a name and a **Diagram type**. The type
 | View | What it shows |
 | --- | --- |
 | **Graph** | The canvas: cards and lines you arrange |
-| **Matrix** | One type as rows and another as columns, with a mark where they are related |
+| **Matrix** | One type as rows and another as columns, with a mark or a relationship's value where they are related |
 | **Catalogue** | A table of one type |
 
 You can also give a diagram a **Subject**, the object it is about. The palette then offers only the subject and types the metamodel connects to it or to something already on the diagram. A type that isn't available yet appears once something connected to it is on the diagram, and the palette names those types when a search finds nothing. An object you create on that diagram is related to the subject: if the metamodel has one relationship type between them it is used, and if it has several you choose one, or None. Adding an existing object leaves its relationships as they are.
@@ -33,6 +33,25 @@ A dot marks two objects that are related. Hover over it to see how.
 **Choose what it shows.** **Axes and relationships** changes the rows, the columns and which relationships count. It starts with **All relationships between them**, which includes any the metamodel gains later. Untick that to pick particular ones. Changing an axis goes back to all relationships and clears that axis's filter.
 
 **Save the view.** Typing in a filter box narrows the rows or columns by name, for you only, and so does expanding or collapsing a parent. **Save view** keeps both with the diagram, so everyone opens it that way. **Reset view** goes back to what was saved.
+
+### Show a value in the cells
+
+When a matrix shows only one relationship type, its cells can show one of that relationship's attributes in place of the dot, such as how critical each application is to each capability.
+
+1. Choose **Axes and relationships**, or do this while creating the matrix.
+2. Under **Relationships to show**, untick **All relationships between them** and tick one, unless only one joins the two axes.
+3. Under **Cells show**, choose the attribute. **A dot** goes back to dots.
+
+![A matrix of applications against applications whose cells show each integration's protocol, such as REST, Events or File transfer](../../../assets/screenshots/matrix-values.png)
+
+The choice is saved with the matrix, so everyone sees it, including people with a share link and image exports. Choosing other relationships, or changing an axis, goes back to dots. The choice appears only if the relationship type has attributes, and not for a relationship through a connector such as an interface.
+
+- A **single select** colours each cell by its value. Its options take colours in the order the metamodel lists them.
+- **Yes or no** colours yes and no apart.
+- A **number** shades each cell from faint, for the lowest number on screen, to strong, for the highest. The shades compare only what's on screen, so paging or filtering can change them.
+- Other attributes show their value as text. A person or an object shows by name, and a long value is cut short, in full when you hover.
+
+Colours come with a legend below the grid. A relationship with no value still shows a dot, and the cell of a collapsed parent still counts its relationships.
 
 ### Roll up a hierarchy
 

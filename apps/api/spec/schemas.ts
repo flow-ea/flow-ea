@@ -319,8 +319,14 @@ const matrixAxis = o({
 const matrixEnd = z.enum(['row', 'column']).describe('Which of the two is the relationship\'s source');
 export const Matrix = o({
   rows: matrixAxis, columns: matrixAxis,
+  cellAttribute: o({ id, key: z.string(), name: z.string(), type: z.enum(ATTRIBUTE_TYPES), options: list(z.string()) }).nullable()
+    .describe('The relationship attribute whose value the cells show (3.44), chosen in the diagram\'s `matrix.cellAttributeId`. Null shows a dot, as does a chosen attribute while the matrix shows more than one relationship type'),
   options: list(o({ relationshipTypeId: id, label: z.string(), from: z.enum(['row', 'column']), derived })),
-  cells: list(o({ relationshipId: derivedId, relationshipTypeId: id, rowId: id, columnId: id, from: matrixEnd, viaObjectId: id.optional(), viaName: z.string().optional() })),
+  cells: list(o({
+    relationshipId: derivedId, relationshipTypeId: id, rowId: id, columnId: id, from: matrixEnd, viaObjectId: id.optional(), viaName: z.string().optional(),
+    value: z.unknown().optional().describe('The relationship\'s value of `cellAttribute`, as stored. Absent when there is no cell attribute or the relationship has no value'),
+    valueName: z.string().optional().describe('For a user or reference attribute, the name of the member or object the value names, if there still is one'),
+  })),
   gathered: list(o({ relationshipTypeId: id, rowId: id, columnId: id, from: matrixEnd, count })).describe('Relationships held beneath a collapsed parent, counted by type. They are not in `cells`'),
 });
 export const MatrixCell = o({

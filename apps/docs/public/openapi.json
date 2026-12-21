@@ -8540,6 +8540,18 @@
                           }
                         ],
                         "default": null
+                      },
+                      "cellAttributeId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
                       }
                     },
                     "required": [
@@ -10767,6 +10779,18 @@
                               "parentIsSource"
                             ],
                             "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "cellAttributeId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid"
                           },
                           {
                             "type": "null"
@@ -23143,6 +23167,18 @@
                           }
                         ],
                         "default": null
+                      },
+                      "cellAttributeId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
                       }
                     },
                     "required": [
@@ -23940,6 +23976,18 @@
                       "parentIsSource"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "cellAttributeId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
                   },
                   {
                     "type": "null"
@@ -26505,6 +26553,57 @@
               "total"
             ]
           },
+          "cellAttribute": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "long_text",
+                      "number",
+                      "date",
+                      "boolean",
+                      "single_select",
+                      "multi_select",
+                      "url",
+                      "user",
+                      "reference"
+                    ]
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "key",
+                  "name",
+                  "type",
+                  "options"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The relationship attribute whose value the cells show (3.44), chosen in the diagram's `matrix.cellAttributeId`. Null shows a dot, as does a chosen attribute while the matrix shows more than one relationship type"
+          },
           "options": {
             "type": "array",
             "items": {
@@ -26571,6 +26670,13 @@
                 },
                 "viaName": {
                   "type": "string"
+                },
+                "value": {
+                  "description": "The relationship's value of `cellAttribute`, as stored. Absent when there is no cell attribute or the relationship has no value"
+                },
+                "valueName": {
+                  "type": "string",
+                  "description": "For a user or reference attribute, the name of the member or object the value names, if there still is one"
                 }
               },
               "required": [
@@ -26625,6 +26731,7 @@
         "required": [
           "rows",
           "columns",
+          "cellAttribute",
           "options",
           "cells",
           "gathered"

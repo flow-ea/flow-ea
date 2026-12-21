@@ -1091,6 +1091,56 @@ test('3.14: the axes, relationships and filters of a matrix change after it is m
   await page.context().close();
 });
 
+test('3.44: a matrix showing one relationship type shows its values in the cells, coloured with a legend', async ({ browser }) => {
+  const tag = `Mv${Date.now()}`;
+  const dt = (await s.admin.post(`${s.M}/diagram-types`, { name: `${tag} grid`, renderer: 'matrix', objectTypeIds: [s.types.application, extra.capability] })).id;
+  const supports = (await s.admin.post(`${s.M}/relationship-types`, { name: `${tag} supports`, inverseName: `${tag} is supported by`, sourceTypeId: s.types.application, targetTypeId: extra.capability })).id;
+  await s.admin.post(`${s.M}/relationship-types/${supports}/attributes`, { name: 'Fit', type: 'single_select', options: ['Poor', 'Good'] });
+  const [app1, app2, app3] = [await object(s.types.application, `${tag} App 1`), await object(s.types.application, `${tag} App 2`), await object(s.types.application, `${tag} App 3`)];
+  const cap = await object(extra.capability, `${tag} Cap`);
+  const valued = (sourceId: string, fit?: string) => s.architect.post(`${s.W}/relationships`, { relationshipTypeId: supports, sourceId, targetId: cap, attributes: fit ? { fit } : {} });
+  await valued(app1, 'Good');
+  await valued(app2, 'Poor');
+  await valued(app3);
+  const id = (await s.architect.post(`${s.W}/diagrams`, { name: `${tag} Map`, diagramTypeId: dt, matrix: { rowTypeId: s.types.application, columnTypeId: extra.capability, rowQ: tag, columnQ: tag } })).id;
+  const page = await signIn(browser, 'architect', s);
+  await page.goto(`${WEB}/diagrams/${id}`);
+  const cell = (row: string) => page.locator('table.matrix').getByLabel(new RegExp(`^${tag} ${row} and ${tag} Cap:`));
+  await expect(cell('App 1')).toHaveText('●');
+
+  // With every relationship between the axes on show, the cells have no single attribute to show.
+  await page.getByRole('button', { name: 'Axes and relationships' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Cells show')).toHaveCount(0);
+  await dialog.getByLabel('All relationships between them').uncheck();
+  await dialog.getByLabel(`Application ${tag} supports Capability`).check();
+  await dialog.getByLabel('Cells show').selectOption({ label: 'Fit' });
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await expect(cell('App 1')).toHaveText('Good');
+  await expect(cell('App 2')).toHaveText('Poor');
+  // A relationship without a value is still marked.
+  await expect(cell('App 3')).toHaveText('●');
+  await expect(cell('App 1')).toHaveAttribute('title', new RegExp(`${tag} supports \\(Fit: Good\\)`));
+  const legend = page.getByLabel('Legend');
+  await expect(legend).toContainText('Fit');
+  await expect(legend).toContainText('Poor');
+  await expect(legend).toContainText('Good');
+  const background = (row: string) => cell(row).locator('xpath=ancestor::td').evaluate((td) => getComputedStyle(td).backgroundColor);
+  expect(await background('App 1')).not.toBe(await background('App 2'));
+
+  // Everyone opens it that way, and A dot goes back.
+  await page.reload();
+  await expect(cell('App 1')).toHaveText('Good');
+  await page.getByRole('button', { name: 'Axes and relationships' }).click();
+  await dialog.getByLabel('Cells show').selectOption({ label: 'A dot' });
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(cell('App 1')).toHaveText('●');
+  await expect(page.getByLabel('Legend')).toHaveCount(0);
+  await page.context().close();
+});
+
 test('3.42: a matrix rolls its relationships up to a collapsed parent', async ({ browser }) => {
   const tag = `Mr${Date.now()}`;
   const dt = (await s.admin.post(`${s.M}/diagram-types`, { name: `${tag} grid`, renderer: 'matrix', objectTypeIds: [s.types.application, extra.capability] })).id;

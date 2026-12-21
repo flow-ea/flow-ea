@@ -1104,7 +1104,7 @@ describe('diagrams: show related, drill-down and other views', () => {
     const swapped = { rowTypeId: s.capability, columnTypeId: s.application, relationshipTypeIds: [], rowQ: 'Ca', columnQ: '', rowTree: null, columnTree: null };
     ok(await change(swapped));
     expect((await read()).cells[0]).toMatchObject({ rowId: c.id, columnId: a.id });
-    expect(ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/info`)).settings.matrix).toEqual(swapped);
+    expect(ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/info`)).settings.matrix).toEqual({ ...swapped, cellAttributeId: null });
 
     expect((await change({ ...axes, rowTypeId: s.site })).status).toBe(422);
     expect((await change({ ...axes, relationshipTypeIds: [s.broader] })).status).toBe(422);
@@ -1113,6 +1113,55 @@ describe('diagrams: show related, drill-down and other views', () => {
     expect((await s.admin.del(`${s.M}/relationship-types/${supports}`)).status).toBe(204);
     expect((await read()).options.map((o: any) => o.label)).toEqual(['realises']);
     ok(await change({ ...axes, relationshipTypeIds: [supports], rowQ: 'App' }));
+  });
+
+  it('3.44: a matrix showing one relationship type can show an attribute of it in its cells', async () => {
+    const s = await setup('mv-');
+    const attr = async (body: object) => ok(await s.admin.post(`${s.M}/relationship-types/${s.realises}/attributes`, body), 201).id as string;
+    const level = await attr({ name: 'Level', type: 'single_select', options: ['Low', 'High'] });
+    const owner = await attr({ name: 'Owner', type: 'user' });
+    const via = await attr({ name: 'Via', type: 'reference', targetObjectTypeId: s.capability });
+    const other = ok(await s.admin.post(`${s.M}/relationship-types/${s.runsOn}/attributes`, { name: 'Protocol', type: 'text' }), 201).id as string;
+    const supports = ok(await s.admin.post(`${s.M}/relationship-types`, { name: 'supports', inverseName: 'is supported by', sourceTypeId: s.application, targetTypeId: s.capability }), 201).id;
+    const axes = { rowTypeId: s.application, columnTypeId: s.capability };
+    const member = (ok(await s.admin.get(`/api/orgs/${s.org}/members`)) as { id: string; name: string }[])[0]!;
+    const a = await s.object(s.application, 'App A');
+    const b = await s.object(s.application, 'App B');
+    const c = await s.object(s.capability, 'Cap');
+    const valued = ok(await s.architect.post(`${s.W}/relationships`, { relationshipTypeId: s.realises, sourceId: a.id, targetId: c.id, attributes: { level: 'High', owner: member.id, via: c.id } }), 201).id;
+    const bare = await s.relate(s.realises, b.id, c.id);
+
+    // While the matrix could show two relationship types, it cannot show an attribute of either.
+    expect((await s.architect.post(`${s.W}/diagrams`, { name: 'M', diagramTypeId: s.matrix, matrix: { ...axes, cellAttributeId: level } })).status).toBe(422);
+    expect((await s.architect.post(`${s.W}/diagrams`, { name: 'M', diagramTypeId: s.matrix, matrix: { ...axes, relationshipTypeIds: [s.realises], cellAttributeId: other } })).status).toBe(422);
+    const d = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'M', diagramTypeId: s.matrix, matrix: { ...axes, relationshipTypeIds: [s.realises], cellAttributeId: level } }), 201);
+    const read = async () => ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/matrix`));
+    const m = await read();
+    expect(m.cellAttribute).toEqual({ id: level, key: 'level', name: 'Level', type: 'single_select', options: ['Low', 'High'] });
+    expect(m.cells).toEqual([
+      { relationshipId: valued, relationshipTypeId: s.realises, rowId: a.id, columnId: c.id, from: 'row', value: 'High' },
+      { relationshipId: bare, relationshipTypeId: s.realises, rowId: b.id, columnId: c.id, from: 'row' },
+    ]);
+
+    // A user or reference value comes with the name of whom or what it names.
+    const change = (matrix: object) => s.architect.post(`${s.W}/diagrams/${d.id}/ops`, { ops: [{ op: 'update_settings', settings: { matrix: { ...axes, relationshipTypeIds: [s.realises], ...matrix } } }] });
+    ok(await change({ cellAttributeId: owner }));
+    expect((await read()).cells[0]).toMatchObject({ value: member.id, valueName: member.name });
+    ok(await change({ cellAttributeId: via }));
+    expect((await read()).cells[0]).toMatchObject({ value: c.id, valueName: 'Cap' });
+
+    // Showing another relationship type as well leaves the attribute nowhere to come from.
+    expect((await change({ relationshipTypeIds: [s.realises, supports], cellAttributeId: via })).status).toBe(422);
+    ok(await change({ cellAttributeId: null }));
+    expect((await read()).cellAttribute).toBeNull();
+    expect((await read()).cells[0]).not.toHaveProperty('value');
+
+    // An attribute chosen before the metamodel changed shows dots, and does not stop the filters being saved.
+    const note = await attr({ name: 'Note', type: 'text' });
+    ok(await change({ cellAttributeId: note }));
+    expect((await s.admin.del(`${s.M}/attributes/${note}`)).status).toBe(204);
+    expect((await read()).cellAttribute).toBeNull();
+    ok(await change({ cellAttributeId: note, rowQ: 'App' }));
   });
 
   it('3.42: a collapsed parent gathers what is beneath it, and gives it back when expanded', async () => {
