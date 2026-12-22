@@ -1005,6 +1005,31 @@ test('12.7, 12.4: a diagram downloads as a real PNG or SVG in either theme, and 
   await page.context().close();
 });
 
+test('12.7, 3.43: a callout\'s line to its card is drawn in an exported picture, in either theme', async ({ browser }) => {
+  const tag = `ImgCallout${Date.now()}`;
+  const a = await object(s.types.application, `${tag} App`);
+  const d = await diagram(`${tag} D`);
+  await place(d, [{ objectId: a, x: 0, y: 0 }]);
+  await s.architect.post(`${s.W}/diagrams/${d}/ops`, { ops: [{ op: 'set_callout', id: crypto.randomUUID(), callout: { objectId: a, text: 'Retire in Q3', dx: 320, dy: 0 } }] });
+  const page = await signIn(browser, 'architect', s);
+  await openCanvas(page, d);
+  await page.getByRole('button', { name: new RegExp(`callouts? on ${tag} App`) }).click();
+  await expect(page.locator('.callout-line line')).toHaveCount(1);
+  for (const theme of ['Light', 'Dark'] as const) {
+    await page.getByRole('button', { name: 'Export' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Format').selectOption('svg');
+    await dialog.getByLabel('Theme').selectOption({ label: theme });
+    const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Download picture' }).click()]);
+    const svg = await readFile(await download.path(), 'utf8');
+    expect(svg).toContain('Retire in Q3');
+    // The export copies an svg's own style and not its children's, so the line takes its paint from there.
+    const line = svg.match(/<svg[^>]*class="callout-line"[^>]*>/)?.[0] ?? '';
+    expect(line, theme).toMatch(/[";\s]stroke: rgb\(/);
+  }
+  await page.context().close();
+});
+
 test('3.14: a matrix shows relationships, and they are made and removed from the cell', async ({ browser }) => {
   const tag = `Mx${Date.now()}`;
   const dt = (await s.admin.post(`${s.M}/diagram-types`, { name: `${tag} grid`, renderer: 'matrix', objectTypeIds: [s.types.application, extra.capability] })).id;
