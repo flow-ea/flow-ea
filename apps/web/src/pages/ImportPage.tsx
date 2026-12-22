@@ -1,4 +1,4 @@
-import { isAdministrator, usesLeanix, type ImportOptions, type ImportReport, type Metamodel, objectTypeOf } from '@flow-ea/shared';
+import { isAdministrator, storedAttributes, usesLeanix, type ImportOptions, type ImportReport, type Metamodel, objectTypeOf } from '@flow-ea/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -61,7 +61,7 @@ export function ImportPage() {
     if (!job?.columns) return;
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
     const guess: Record<string, string> = {};
-    const defs = target === 'objects' ? type?.attributes ?? [] : relType?.attributes ?? [];
+    const defs = target === 'objects' ? storedAttributes(type?.attributes ?? []) : relType?.attributes ?? [];
     for (const c of job.columns) {
       const n = norm(c);
       const def = defs.find((d) => norm(d.name) === n || norm(d.key) === n);
@@ -78,7 +78,7 @@ export function ImportPage() {
   }, [job?.id, target, objectTypeId, relationshipTypeId, type, relType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fieldOptions = useMemo(() => {
-    const defs = target === 'objects' ? type?.attributes ?? [] : relType?.attributes ?? [];
+    const defs = target === 'objects' ? storedAttributes(type?.attributes ?? []) : relType?.attributes ?? [];
     return [
       ...(target === 'objects' ? [['name', tr('Name')], ['status', tr('Status')], ['domain', tr('Domain')], ['parent', tr('Inside (parent)')], ['links', tr('Links')], ['id', tr('Identifier')]] : [['label', tr('Label')]]),
       ...defs.map((d) => [`attr:${d.key}`, d.name]),

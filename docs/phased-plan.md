@@ -19,7 +19,7 @@ This plan sequences `docs/requirements.md` against the components in `docs/archi
 | Next: Governance tasks | Built, with the gaps in its notes | Trying with a real model, and evaluating the built-in templates. The defaults listed under the phase are still to confirm |
 | Next: Matrices | Steps 1 and 3 built | Steps 2 and 4 to 6, listed as actions under the phase. New stories are needed for most of them |
 | Next: External database | Planned | Everything, listed as actions under the phase. Its story is still to write |
-| Next: Calculations | Planned | Everything, listed as actions under the phase. The defaults listed there are still to confirm |
+| Next: Calculations | Step 1 built, with the gaps in its notes | Steps 2 to 5, listed as actions under the phase. Trying step 1 with real people |
 | Later: Reviews against sources | Built, with the gaps in its notes | Trying with real sources (GitHub, Confluence, ServiceNow) and a real model, and the evaluations of the built-in templates. The health overview (4.9) waits for phase 5b, and a catalogue filter for open findings is not built |
 | Later: Internationalisation | Built, with the gaps in its notes | A native speaker's reading of the French and Polish text. Server messages stay in English, by decision |
 
@@ -833,7 +833,7 @@ Added 2026-12-22 at the product owner's request. The example is an Initiative th
 - A number attribute has one unit, set by the Administrator. Values in different currencies, and exchange rates, are not planned.
 - Results are mainly for architects and initiative owners, so they show in the views people already use: the object's page with its breakdown, then the catalogue and cards, then totals in the catalogue and matrices. The steps stay in the order below. A dashboard for executives is not planned.
 
-**Defaults to confirm**
+**Defaults** (confirmed by the product owner, 2026-12-22)
 - Results are worked out when read and never stored, as rolled-up relationships are. So Live and the editing workspace each show their own, promotion has nothing to copy, and a result has no history and emits no event. A trend over time would need snapshots, which versions (9.6) may give.
 - With nothing related, a count or sum is 0, and an average, lowest or highest is empty. When things are related but none has a value, there is no result, only the gap.
 - An average leaves out missing values. A lowest or highest works on dates as well as numbers, such as the latest end date in a programme.
@@ -843,17 +843,30 @@ Added 2026-12-22 at the product owner's request. The example is an Initiative th
 - Anyone who can read the object can see its results and what is behind them, since roles do not limit reading within a workspace.
 
 **Step 1: On the object's page** (1.27, 1.28, 2.20)
-- [ ] Add the unit to number attributes, on object and relationship types, and show it wherever their values show.
-- [ ] Add `calculated` as an attribute type in `packages/shared/src/metamodel.ts`, with its definition checked against the metamodel by one function both sides use. The definition leaves room for the share, children, further steps and a formula, so that later steps change no existing calculation.
-- [ ] Store the unit and definition on `app.attributes` in a migration, naming relationship types, attributes and statuses by id, and by name in the metamodel file.
-- [ ] Refuse deleting or retyping what a calculation uses, naming the calculation, beside the existing guards in `repo/metamodel.ts`.
-- [ ] Refuse a value for a calculated attribute in `validateAttributes`, and check the routes that do not rely on it: `repo/imports.ts`, bulk edits, retyping and merging attributes, and findings.
-- [ ] Work results out in a new `repo/calculations.ts`, for many objects in one query, although the page needs one, so that step 2 does not replace it. Use Postgres's `numeric`, so that money adds up exactly.
-- [ ] Answer results apart from an object's `attributes`, so that a program that reads an object and writes it back does not send them.
-- [ ] Add the calculation to the attribute form on the Metamodel page, and the result with its breakdown to the object's page, the breakdown with the catalogue's filter panel (4.10).
-- [ ] Carry units and calculations through metamodel export, import, merge and preview (1.16), then run `npm run schema -w @flow-ea/shared`.
-- [ ] Describe the routes and answers in `apps/api/spec/`, translate the new text, and document it: the user guide's pages on the metamodel and on objects, and `reference/metamodel-format.md`.
-- [ ] Add benefits and a calculation to the trial's Acme data, for trying it and for a screenshot.
+- [x] Add the unit to number attributes, on object and relationship types, and show it wherever their values show.
+- [x] Add `calculated` as an attribute type in `packages/shared/src/metamodel.ts`, with its definition checked against the metamodel by one function both sides use. The definition leaves room for the share, children, further steps and a formula, so that later steps change no existing calculation.
+- [x] Store the unit and definition on `app.attributes` in a migration, naming relationship types, attributes and statuses by id, and by name in the metamodel file.
+- [x] Refuse deleting or retyping what a calculation uses, naming the calculation, beside the existing guards in `repo/metamodel.ts`.
+- [x] Refuse a value for a calculated attribute in `validateAttributes`, and check the routes that do not rely on it: `repo/imports.ts`, bulk edits, retyping and merging attributes, and findings.
+- [x] Work results out in a new `repo/calculations.ts`, for many objects in one query, although the page needs one, so that step 2 does not replace it. Use Postgres's `numeric`, so that money adds up exactly.
+- [x] Answer results apart from an object's `attributes`, so that a program that reads an object and writes it back does not send them.
+- [x] Add the calculation to the attribute form on the Metamodel page, and the result with its breakdown to the object's page, the breakdown with the catalogue's filter panel (4.10).
+- [x] Carry units and calculations through metamodel export, import, merge and preview (1.16), then run `npm run schema -w @flow-ea/shared`.
+- [x] Describe the routes and answers in `apps/api/spec/`, translate the new text, and document it: the user guide's pages on the metamodel and on objects, and `reference/metamodel-format.md`.
+- [x] Add benefits and a calculation to the trial's Acme data, for trying it and for a screenshot.
+
+**Notes on step 1** (built 2026-12-22)
+- A calculated attribute is an attribute type like the rest, and `storedAttributes` leaves those out wherever values are entered, filtered, listed or exported. A new place that shows attributes must choose between the two.
+- The definition holds a `path` of steps, limited to one for now, so that longer paths (1.30) change no saved calculation.
+- A relationship type that joins a type to itself can be followed from either end, or both, counting each object once.
+- An attribute cannot become calculated or stop being so, since its values would have to go or appear from nowhere. Delete it and add another.
+- Every metamodel change that could break a calculation checks them all again (`recheckCalculations` in `repo/metamodel.ts`), which covers changed parents, ends and switched-off root items as well as deletions.
+- Merging type attributes into one on the root (1.25) needs their units to match, moves calculations to the merged attribute, and leaves calculated attributes out.
+- An attribute switched off for a type counts as missing for that type's objects, even where an old value is still stored.
+
+**Gaps in step 1**
+- Results are not live: they refresh when the page is opened or returned to.
+- The breakdown names up to five others that count an object, and says how many more there are.
 
 **Step 2: In lists and on cards** (3.45, 4.11)
 - [ ] Measure sorting and filtering at N3 scale first, since both work a result out for every matching object. If it misses N2's 2 seconds, settle whether to store results or to offer the column without sorting before building the rest.

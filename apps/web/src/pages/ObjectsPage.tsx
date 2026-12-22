@@ -1,4 +1,4 @@
-import { canContain, familyOf, usesLeanix, validateAttributes, type AttributeDef, type AttributeFilter, type Metamodel, type ObjectFilter, type ObjectType } from '@flow-ea/shared';
+import { canContain, familyOf, storedAttributes, usesLeanix, validateAttributes, type AttributeDef, type AttributeFilter, type Metamodel, type ObjectFilter, type ObjectType } from '@flow-ea/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
@@ -15,6 +15,7 @@ import { CatalogueTree } from './CatalogueTree';
 import { useListParams, type Picker } from './picker';
 import { fromFilter, fromParams, soleType, toFilter, toParams, type TypeChoice } from './catalogueTypes';
 import { pageStatus, tr } from '../i18n';
+import { withUnit } from '../units';
 import { Trans } from 'react-i18next';
 
 export const PAGE_SIZE = 100;
@@ -27,7 +28,7 @@ export function showValue(def: AttributeDef, v: unknown): string {
   if (typeof v === 'boolean') return v ? tr('Yes') : tr('No');
   if (def.type === 'user' || def.type === 'reference') return tr('Set');
   if (def.type === 'url' && typeof v === 'string') return linkLabel(v);
-  return String(v);
+  return def.type === 'number' ? withUnit(String(v), def.unit) : String(v);
 }
 
 /** A value in a table cell, with a web address as a short link rather than in full. */
@@ -113,7 +114,7 @@ function BulkEdit({ ids, types, onClose }: { ids: string[]; types: ObjectType[];
   const [attrValue, setAttrValue] = useState<unknown>('');
   const statuses = [...new Set(types.flatMap((t) => t.statuses.map((s) => s.name)))];
   // Only attributes every selected type has can be set on all of them.
-  const shared = (types[0]?.attributes ?? []).filter((d) => !d.unique && types.every((t) => t.attributes.some((x) => x.key === d.key)));
+  const shared = storedAttributes(types[0]?.attributes ?? []).filter((d) => !d.unique && types.every((t) => t.attributes.some((x) => x.key === d.key)));
   const def = shared.find((d) => d.key === attrKey);
   return (
     <Modal title={tr('Edit {{count, number}} objects', { count: ids.length })} onClose={onClose}>
@@ -285,9 +286,9 @@ export function ObjectsPage({ picker }: { picker?: Picker } = {}) {
   if (mm.isSuccess && types.length === 0) {
     return <p><Trans i18nKey="The metamodel has no object types yet. An Administrator can define them, or import them from a file, in <a>Metamodel</a>." components={{ a: <Link to="/settings/metamodel" /> }} /></p>;
   }
-  const columns = (type?.attributes ?? []).filter((d) => d.type !== 'long_text').slice(0, 6);
+  const columns = storedAttributes(type?.attributes ?? []).filter((d) => d.type !== 'long_text').slice(0, 6);
   const listed = choice.types ? types.filter((t) => choice.types!.has(t.id)) : types;
-  const filterable = type?.attributes ?? [...new Map(listed.flatMap((t) => t.attributes).map((d) => [d.key, d])).values()];
+  const filterable = storedAttributes(type?.attributes ?? [...new Map(listed.flatMap((t) => t.attributes).map((d) => [d.key, d])).values()]);
   const statuses = type?.statuses ?? [];
   const domainName = (id: string | null) => domains.data?.find((d) => d.id === id)?.name ?? '';
   const sortHeader = (key: string, label: string) => (

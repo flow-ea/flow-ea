@@ -28,7 +28,7 @@ case "${1:-run}" in
     "$0" up
     export WEB_URL="http://localhost:$WEB_PORT" KEYCLOAK_URL="http://localhost:$KEYCLOAK_PORT" KAFKA_BROKERS="localhost:$KAFKA_PORT"
     node scripts/smoke.mjs
-    npx playwright test announcement canvas connectors exploration governance leanix live login members promotion reviews root sso subject
+    npx playwright test announcement calculations canvas connectors exploration governance leanix live login members promotion reviews root sso subject
     npx playwright test performance
     ;;
   *) echo "Usage: $0 up|run|down" >&2; exit 1 ;;

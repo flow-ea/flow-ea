@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   aiModelsInput, aiSettingsInput, attributeValueError, authorityInput, costOf, endFits, familyOf, fingerprintOf, isAdministrator, lineageOf, locatorsInput, proposal as proposalSchemas,
-  reviewInput, reviewSettingsInput, runCreate, sourceInput,
+  reviewInput, reviewSettingsInput, runCreate, sourceInput, storedAttributes,
   type AgentProposal, type AiSettings, type Authority, type Evidence, type Finding, type FindingCounts, type FindingKind, type FindingObjectFilter, type FindingQuery, type Metamodel,
   type ObjectType, type Proposal, type Review, type ReviewDefinition, type ReviewRun, type ReviewSettings, type RunEstimate, type RunStep, type Source, type SourceTool,
 } from '@flow-ea/shared';
@@ -283,7 +283,7 @@ export async function saveLocators(tx: Tx, ctx: Ctx, sourceId: string, input: un
   for (const l of locators) {
     const type = m.objectTypes.find((t) => t.id === l.objectTypeId);
     if (!type) throw invalid('That object type does not exist');
-    if (l.attributeKey && !type.attributes.some((a) => a.key === l.attributeKey)) throw invalid(`${type.name} has no attribute ${l.attributeKey}`);
+    if (l.attributeKey && !storedAttributes(type.attributes).some((a) => a.key === l.attributeKey)) throw invalid(`${type.name} has no attribute ${l.attributeKey}`);
   }
   await tx.query('DELETE FROM app.source_locators WHERE source_id = $1', [sourceId]);
   for (const l of locators) {
@@ -309,7 +309,7 @@ export async function saveAuthority(tx: Tx, ctx: Ctx, input: unknown): Promise<A
     await getSource(tx, i.sourceId);
     const type = (await loadMetamodel(tx)).objectTypes.find((t) => t.id === i.objectTypeId);
     if (!type) throw invalid('That object type does not exist');
-    if (i.attributeKey && !type.attributes.some((a) => a.key === i.attributeKey)) throw invalid(`${type.name} has no attribute ${i.attributeKey}`);
+    if (i.attributeKey && !storedAttributes(type.attributes).some((a) => a.key === i.attributeKey)) throw invalid(`${type.name} has no attribute ${i.attributeKey}`);
     await tx.query(
       `INSERT INTO app.source_authorities (org_id, object_type_id, attribute_key, source_id) VALUES ($1, $2, $3, $4)
        ON CONFLICT (object_type_id, attribute_key) DO UPDATE SET source_id = $4`,
@@ -835,7 +835,7 @@ export async function agentObjectContext(tx: Tx, run: AgentRun, objectId: string
       id: o.id, name: o.name, type: type.name, typeId: type.id,
       status: type.statuses.find((s) => s.id === o.statusId)?.name ?? null,
       statuses: type.statuses.map((s) => s.name),
-      attributes: type.attributes.map((a) => ({ key: a.key, name: a.name, type: a.type, options: a.options, value: o.attributes[a.key] ?? null })),
+      attributes: storedAttributes(type.attributes).map((a) => ({ key: a.key, name: a.name, type: a.type, options: a.options, value: o.attributes[a.key] ?? null })),
     },
     relationships: n.relationships.map((r: any) => {
       const outgoing = r.sourceId === objectId;
@@ -860,7 +860,7 @@ export async function agentOtherObject(tx: Tx, run: AgentRun, id: string) {
   const m = await loadMetamodel(tx);
   const o = await model.getObject(tx, run.workspaceId, id);
   const type = m.objectTypes.find((t) => t.id === o.objectTypeId);
-  const found = { id: o.id, name: o.name, type: type?.name ?? '', attributes: Object.fromEntries((type?.attributes ?? []).map((a) => [a.name, o.attributes[a.key] ?? null])) };
+  const found = { id: o.id, name: o.name, type: type?.name ?? '', attributes: Object.fromEntries(storedAttributes(type?.attributes ?? []).map((a) => [a.name, o.attributes[a.key] ?? null])) };
   if (!run.governance) return found;
   // A governance task judges the model by itself, so it also sees how the object is joined to others (14.30).
   const n = await neighbours(tx, run.workspaceId, id, 100);
@@ -999,8 +999,8 @@ function resolveRelationship(m: Metamodel, ref: string, a: { id: string; typeId:
 function resolveAttribute(type: ObjectType, ref: string | undefined) {
   const r = (ref ?? '').trim().toLowerCase();
   if (r === 'status') return null;
-  const a = type.attributes.find((x) => x.key === ref || x.name.toLowerCase() === r);
-  if (!a) throw refuse(`${type.name} has no attribute ${ref ?? '(none)'}. It has: ${['status', ...type.attributes.map((x) => x.name)].join(', ')}`);
+  const a = storedAttributes(type.attributes).find((x) => x.key === ref || x.name.toLowerCase() === r);
+  if (!a) throw refuse(`${type.name} has no attribute ${ref ?? '(none)'}. It has: ${['status', ...storedAttributes(type.attributes).map((x) => x.name)].join(', ')}`);
   return a;
 }
 

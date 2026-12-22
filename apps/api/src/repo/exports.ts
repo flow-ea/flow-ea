@@ -1,4 +1,4 @@
-import { csvRow, familyOf, linksCell, type AttributeDef, type Metamodel } from '@flow-ea/shared';
+import { csvRow, familyOf, linksCell, storedAttributes, type AttributeDef, type Metamodel } from '@flow-ea/shared';
 import { connectTx, type Db, type Tx } from '../db.js';
 import { loadMetamodel, toDocument } from './metamodel.js';
 import { typeNodes } from './model.js';
@@ -125,7 +125,7 @@ export async function* exportObjectsCsv(db: Db, context: { orgId: string; userId
     if (!type) return;
     const family = familyOf(await typeNodes(tx), objectTypeId);
     // Attributes that only subtypes have still get a column.
-    const defs = m.objectTypes.filter((t) => family.includes(t.id)).flatMap((t) => t.attributes).filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i);
+    const defs = m.objectTypes.filter((t) => family.includes(t.id)).flatMap((t) => storedAttributes(t.attributes)).filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i);
     const emails = await memberEmails(tx);
     yield csvRow(['id', 'name', 'type', 'status', 'domain', 'parent', ...defs.map((d) => d.name), 'links']);
     for await (const rows of pages(tx, (a) => `SELECT * FROM app.objects WHERE workspace_id = $1 AND object_type_id = ANY($2::uuid[]) AND id > ${a} ORDER BY id LIMIT ${PAGE}`, [workspaceId, family])) {

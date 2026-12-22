@@ -1,5 +1,5 @@
 import {
-  AI_AUTH_STYLES, ATTRIBUTE_TYPES, CARDINALITIES, diagramOp, diagramSettings, DIRECTIONS, FINDING_KINDS, FINDING_STATUSES, LAYOUTS, LINE_STYLES, metamodelDocument,
+  AI_AUTH_STYLES, ATTRIBUTE_TYPES, CALCULATION_FUNCTIONS, calculationInput, CARDINALITIES, diagramOp, diagramSettings, DIRECTIONS, FINDING_KINDS, FINDING_STATUSES, LAYOUTS, LINE_STYLES, metamodelDocument,
   objectLink, proposal, RENDERERS, reviewDefinition, ROLES, RUN_STATUSES, RUN_STEP_KINDS, shareView, SHAPES, SIGN_INS, SOURCE_STATUSES, taskScope,
 } from '@flow-ea/shared';
 import { z, type ZodTypeAny } from 'zod';
@@ -95,6 +95,8 @@ export const LiveMarked = o({ liveWorkspaceId: id, editingWorkspaceId: id, editi
 const ownAttribute = {
   id, key: z.string().describe('What an object\'s `attributes` holds its value under'), name: z.string(), type: z.enum(ATTRIBUTE_TYPES), required: z.boolean(), unique: z.boolean(),
   defaultValue: z.unknown(), options: list(z.string()), targetObjectTypeId: id.nullable(), position: count,
+  unit: z.string().nullable().describe('What a number is counted in, such as £. A label only'),
+  calculation: calculationInput.nullable().describe('What a `calculated` attribute works out, following a relationship type from each object. Such an attribute never appears in an object\'s `attributes`, and cannot be written'),
 };
 export const Attribute = o({ ...ownAttribute, inheritedFrom: id.nullable().optional().describe('The ancestor that defines it, if the type does not itself') });
 export const Status = o({ id, name: z.string(), colour: z.string(), position: count, inheritedFrom: id.nullable().optional() });
@@ -139,7 +141,7 @@ export const DiagramTypeRow = o({
   objectTypeIds: list(id).optional(),
 });
 export const MergeCandidates = list(o({
-  id, name: z.string(), type: z.enum(ATTRIBUTE_TYPES), options: list(z.string()), targetObjectTypeId: id.nullable(), unique: z.boolean(),
+  id, name: z.string(), type: z.enum(ATTRIBUTE_TYPES), options: list(z.string()), targetObjectTypeId: id.nullable(), unique: z.boolean(), unit: z.string().nullable(),
   objectTypeId: id, objectTypeName: z.string(), values: count.describe('How many objects hold a value for it'),
 }));
 export const RootItemImpact = o({
@@ -188,6 +190,19 @@ const direction = z.enum(['outgoing', 'incoming']);
 /** A relationship's id, or for one derived through a connector object, a key made from several ids. */
 const derivedId = z.string().describe('The relationship\'s id, or a key of Flow\'s own if it is derived through a connector object');
 const derived = z.boolean().optional().describe('Set when it runs through a connector object, such as an interface');
+export const CalculatedValues = list(o({
+  attributeId: id, key: z.string(), name: z.string(), function: z.enum(CALCULATION_FUNCTIONS), type: z.enum(['number', 'date']), unit: z.string().nullable(),
+  value: z.union([z.number(), z.string()]).nullable().describe('A number, or a date as YYYY-MM-DD. Null when there is nothing to work it out from'),
+  objects: count.describe('How many related objects it was worked out from, including those with no value'),
+  missing: count.describe('How many of them have no value. The result leaves them out'),
+}));
+export const CalculationBreakdown = o({
+  total: count, items: list(o({
+    id, name: z.string(), objectTypeId: id, statusId: id.nullable(), value: z.union([z.number(), z.string()]).nullable(),
+    alsoCountedBy: list(NamedItem).describe('Other objects with this calculation that count this one too, the first five by name'),
+    alsoCountedByTotal: count,
+  })),
+});
 export const Dependencies = list(o({
   relationshipTypeId: id, direction, count, derived,
   items: list(o({ relationshipId: derivedId, attributes, version: count, object: TypedObject, via: TypedObject.optional() })),
@@ -319,7 +334,7 @@ const matrixAxis = o({
 const matrixEnd = z.enum(['row', 'column']).describe('Which of the two is the relationship\'s source');
 export const Matrix = o({
   rows: matrixAxis, columns: matrixAxis,
-  cellAttribute: o({ id, key: z.string(), name: z.string(), type: z.enum(ATTRIBUTE_TYPES), options: list(z.string()) }).nullable()
+  cellAttribute: o({ id, key: z.string(), name: z.string(), type: z.enum(ATTRIBUTE_TYPES), options: list(z.string()), unit: z.string().nullable() }).nullable()
     .describe('The relationship attribute whose value the cells show (3.44), chosen in the diagram\'s `matrix.cellAttributeId`. Null shows a dot, as does a chosen attribute while the matrix shows more than one relationship type'),
   options: list(o({ relationshipTypeId: id, label: z.string(), from: z.enum(['row', 'column']), derived })),
   cells: list(o({

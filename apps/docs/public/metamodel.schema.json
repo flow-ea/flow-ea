@@ -332,7 +332,8 @@
             "multi_select",
             "url",
             "user",
-            "reference"
+            "reference",
+            "calculated"
           ]
         },
         "required": {
@@ -354,6 +355,18 @@
           "maxItems": 500,
           "default": []
         },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "key": {
           "type": "string",
           "pattern": "^[a-z0-9_]+$",
@@ -362,6 +375,85 @@
         "targetType": {
           "$ref": "#/definitions/name",
           "description": "For a reference attribute, the object type it refers to"
+        },
+        "calculation": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "relationship": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "source": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "outgoing",
+                      "incoming",
+                      "either"
+                    ],
+                    "description": "outgoing when the object is at the source, incoming when it is at the target, either for both"
+                  }
+                },
+                "required": [
+                  "relationship",
+                  "source",
+                  "target",
+                  "direction"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 1,
+              "description": "The relationship type followed, named with the types at its ends. One step"
+            },
+            "function": {
+              "type": "string",
+              "enum": [
+                "count",
+                "sum",
+                "average",
+                "lowest",
+                "highest"
+              ]
+            },
+            "attribute": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The attribute of the objects reached to use. Left out for a count"
+            },
+            "statuses": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "default": [],
+              "description": "Only objects with one of these statuses count. Left out, all do"
+            }
+          },
+          "required": [
+            "path",
+            "function"
+          ],
+          "additionalProperties": false,
+          "description": "For a calculated attribute, what it works out (1.28)"
         }
       },
       "required": [

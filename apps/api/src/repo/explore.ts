@@ -15,6 +15,7 @@ export function prefixQuery(q: string): string | null {
 }
 
 function attributeClause(sql: Sql, f: AttributeFilter, alias: string, type: string | undefined) {
+  if (type === 'calculated') throw invalid(`${f.key} is calculated, so a list cannot be filtered by it yet`);
   const key = sql.p(f.key);
   const text = `${alias}.attributes->>(${key}::text)`;
   switch (f.op) {
@@ -94,6 +95,7 @@ export async function queryObjects(tx: Tx, m: Metamodel, workspaceId: string, f:
     const key = f.sort.slice(5);
     const def = m.objectTypes.flatMap((t) => t.attributes).find((d) => d.key === key);
     if (!def) throw invalid(`There is no attribute ${key} to sort by`);
+    if (def.type === 'calculated') throw invalid(`${def.name} is calculated, so a list cannot be sorted by it yet`);
     // Read as a number only if every value of it is one, so that a stray value cannot break the query.
     order = def.type === 'number'
       ? `(CASE WHEN jsonb_typeof(o.attributes->(${sql.p(key)}::text)) = 'number' THEN (o.attributes->>(${sql.p(key)}::text))::numeric END)`

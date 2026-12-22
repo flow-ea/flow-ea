@@ -1,4 +1,4 @@
-import { DIAGRAM_EDITED, DIAGRAM_SORTS, isKindOf, type DiagramEdited, type DiagramSort, type Metamodel } from '@flow-ea/shared';
+import { DIAGRAM_EDITED, DIAGRAM_SORTS, isKindOf, storedAttributes, type DiagramEdited, type DiagramSort, type Metamodel } from '@flow-ea/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -91,7 +91,7 @@ function NewDiagram({ metamodel, onClose }: { metamodel: Metamodel; onClose: () 
             </Field>
             {catalogueType && (
               <div className="checks">
-                {catalogueType.attributes.map((d) => (
+                {storedAttributes(catalogueType.attributes).map((d) => (
                   <label key={d.key} className="check">
                     <input type="checkbox" checked={attributeKeys.includes(d.key)} onChange={(e) => setAttributeKeys(e.target.checked ? [...attributeKeys, d.key] : attributeKeys.filter((k) => k !== d.key))} /> {d.name}
                   </label>

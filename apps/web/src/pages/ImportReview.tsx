@@ -1,4 +1,5 @@
 import { carriesChange, connectorOf, objectTypeOf, type AttributeDef, type MergeChange, type Metamodel, type ObjectType } from '@flow-ea/shared';
+import { describeCalculation } from '../components/CalculationFields';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Disclosure, Swatch } from '../components/ui';
 import { tr } from '../i18n';
@@ -26,7 +27,7 @@ function fieldLabel(field: string): string {
     colour: () => tr('Colour'), shape: () => tr('Shape'), parent: () => tr('Parent type'), parentTypeId: () => tr('Parent type'), hotkey: () => tr('Hotkey'),
     connector: () => tr('Drawn as a connector'), carriesChange: () => tr('Carries change'), excludes: () => tr('Switched off'), rootExcludes: () => tr('Switched off'),
     type: () => tr('Type'), required: () => tr('Required'), unique: () => tr('Unique'), defaultValue: () => tr('Default'),
-    options: () => tr('Options'), targetType: () => tr('Refers to'), targetObjectTypeId: () => tr('Refers to'), inverseName: () => tr('Inverse name'), direction: () => tr('Direction'),
+    options: () => tr('Options'), unit: () => tr('Unit'), calculation: () => tr('Calculation'), targetType: () => tr('Refers to'), targetObjectTypeId: () => tr('Refers to'), inverseName: () => tr('Inverse name'), direction: () => tr('Direction'),
     cardinality: () => tr('Cardinality'), lineStyle: () => tr('Line style'), containment: () => tr('Containment'),
     dataModel: () => tr('Data model ends'), bundle: () => tr('Bundle lines'), renderer: () => tr('View'),
     defaultLayout: () => tr('Default layout'), showLegend: () => tr('Legend'), objectTypes: () => tr('Object types'), objectTypeIds: () => tr('Object types'),
@@ -284,7 +285,7 @@ function AttributeRows({ attributes, m, marks }: { attributes: AttributeDef[]; m
               {x.name}{x.inheritedFrom && <span className="muted"> · {tr('from {{name}}', { name: name(x.inheritedFrom) })}</span>}
               {!x.inheritedFrom && <> <MarkBadge mark={markOf(marks, x.id)} /><ChangedFields marks={marks} id={x.id} /></>}
             </td>
-            <td>{attributeTypeLabel(x.type)}{x.options.length > 0 && `: ${x.options.join(', ')}`}{x.targetObjectTypeId && `: ${name(x.targetObjectTypeId)}`}</td>
+            <td>{attributeTypeLabel(x.type)}{x.options.length > 0 && `: ${x.options.join(', ')}`}{x.targetObjectTypeId && `: ${name(x.targetObjectTypeId)}`}{x.unit && `: ${x.unit}`}{x.calculation && `: ${describeCalculation(m, x.calculation)}`}</td>
             <td>{[x.required && tr('Required'), x.unique && tr('Unique'), x.defaultValue !== null && tr('Default {{value}}', { value: JSON.stringify(x.defaultValue) })].filter(Boolean).join(', ')}</td>
           </tr>
         ))}

@@ -1,4 +1,4 @@
-import type { AttributeType, Cardinality, FindingKind, FindingStatus, Role, RunStatus, SourceStatus, TaskScopeKind } from '@flow-ea/shared';
+import type { AttributeType, CalculationFunction, Cardinality, FindingKind, FindingStatus, Role, RunStatus, SourceStatus, TaskScopeKind } from '@flow-ea/shared';
 import { tr } from './i18n';
 
 /*
@@ -14,8 +14,12 @@ export const rolesLabel = (roles: readonly Role[]): string => roles.map(roleLabe
 export const attributeTypeLabel = (type: AttributeType): string => ({
   text: tr('Text'), long_text: tr('Long text'), number: tr('Number'), date: tr('Date'), boolean: tr('Yes or no'),
   single_select: tr('Single select'), multi_select: tr('Multi select'), url: tr('URL'), user: tr('User'),
-  reference: tr('Reference to an object'),
+  reference: tr('Reference to an object'), calculated: tr('Calculated'),
 })[type];
+
+export const calculationFunctionLabel = (fn: CalculationFunction): string => ({
+  count: tr('Count'), sum: tr('Sum'), average: tr('Average'), lowest: tr('Lowest'), highest: tr('Highest'),
+})[fn];
 
 export const shapeLabel = (shape: string): string => ({
   rectangle: tr('Rectangle'), rounded: tr('Rounded'), circle: tr('Circle'), diamond: tr('Diamond'), hexagon: tr('Hexagon'), cylinder: tr('Cylinder'),

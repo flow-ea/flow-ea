@@ -42,4 +42,6 @@ docker compose exec -T postgres psql -U postgres -d flow_ea -c "SELECT d.name, c
 
 **Reviews against sources on an existing installation:** see [Reviews against sources](/docs/operations/reviews-against-sources/). Nothing runs until an Administrator connects AI and turns reviews on, so an upgrade without the worker changes nothing. Migration `024_source_sign_in.sql` drops sources' saved tokens: after it, an Administrator chooses how each source is signed in to, and each person connects, as described there.
 
+**Calculated attributes and units, for programs that use the API:** attributes in the metamodel now have `unit` and `calculation`, and a new `type`, `calculated`. A program that handles each attribute type should expect it. An object's `attributes` never hold a calculated value, and writing one is refused; read results from `GET …/objects/{id}/calculations`. Nothing changes until an Administrator adds a calculated attribute, and nothing needs doing by hand.
+
 **To go back:** set the old version in `.env` and restore the backup you took in step 2. Migrations only go forward, so an older version cannot run on a database that a newer one has changed.

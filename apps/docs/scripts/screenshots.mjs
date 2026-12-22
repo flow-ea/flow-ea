@@ -41,6 +41,14 @@ const SHOTS = [
   { name: 'overview', path: '/overview' },
   { name: 'catalogue', path: '/objects' },
   { name: 'object-page', path: () => `/objects/${object('Customer Portal')}` },
+  {
+    name: 'calculated', path: () => `/objects/${object('Customer platform renewal')}`, wait: 'button[aria-label="What is behind Total benefit value"]', viewport: { width: 1280, height: 1000 },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'What is behind Total benefit value' }).click();
+      await page.getByRole('link', { name: 'Fewer customer complaints' }).first().waitFor();
+    },
+    element: 'section.panel:has(.behind)',
+  },
   { name: 'relationships', path: '/relationships' },
   { name: 'diagrams', path: '/diagrams' },
   // With the details panel hidden, the diagram has the room to be read.

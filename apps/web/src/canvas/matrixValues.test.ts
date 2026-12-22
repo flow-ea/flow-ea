@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { paintValues, SCALE_COLOUR, tint, VALUE_COLOURS, type CellAttribute } from './matrixValues';
 
-const attribute = (type: CellAttribute['type'], options: string[] = []): CellAttribute => ({ id: 'a', key: 'k', name: 'K', type, options });
+const attribute = (type: CellAttribute['type'], options: string[] = []): CellAttribute => ({ id: 'a', key: 'k', name: 'K', type, options, unit: null });
 const words = (v: unknown) => (typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v));
 
 describe('a matrix cell attribute (3.44)', () => {

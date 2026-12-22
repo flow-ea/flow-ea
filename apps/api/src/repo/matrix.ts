@@ -40,7 +40,7 @@ function optionsFor(model: Model, view: MatrixSettings, rowTree: MatrixTree | nu
 }
 
 /** The attribute a matrix's cells show (3.44), as far as the client needs it to draw them. */
-export interface CellAttribute { id: string; key: string; name: string; type: AttributeType; options: string[] }
+export interface CellAttribute { id: string; key: string; name: string; type: AttributeType; options: string[]; unit: string | null }
 
 /**
  * The attribute chosen for the cells, if the matrix still shows only the relationship type holding it.
@@ -50,8 +50,8 @@ export async function cellAttributeOf(tx: Tx, model: Model, view: MatrixSettings
   if (!view.cellAttributeId) return null;
   const typeId = matrixCellAttributeType(optionsFor(model, view, usableTree(model, view.rowTypeId, view.rowTree), usableTree(model, view.columnTypeId, view.columnTree)));
   if (!typeId) return null;
-  const { rows: [a] } = await tx.query('SELECT id, key, name, type, options FROM app.attributes WHERE id = $1 AND relationship_type_id = $2', [view.cellAttributeId, typeId]);
-  return a ? { id: a.id, key: a.key, name: a.name, type: a.type, options: a.options ?? [] } : null;
+  const { rows: [a] } = await tx.query('SELECT id, key, name, type, options, unit FROM app.attributes WHERE id = $1 AND relationship_type_id = $2', [view.cellAttributeId, typeId]);
+  return a ? { id: a.id, key: a.key, name: a.name, type: a.type, options: a.options ?? [], unit: a.unit } : null;
 }
 
 /** The names a cell shows for user and reference values: members by name, objects of this workspace by name. */

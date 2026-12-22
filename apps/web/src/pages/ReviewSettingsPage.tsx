@@ -1,4 +1,5 @@
 import {
+  storedAttributes,
   AI_AUTH_STYLES, ANTHROPIC_URL, DEFAULT_AI_MODEL, DEFAULT_AI_PRICES, MAX_DRY_RUN_OBJECTS, PROPOSABLE_KINDS, REVIEW_TEMPLATES, SOURCE_GUIDANCE_TEMPLATES,
   SIGN_INS, type AiModel, type AiSettings, type Authority, type Metamodel, type ProposableKind, type Review, type ReviewRun, type ReviewSettings, type SignIn, type Source,
 } from '@flow-ea/shared';
@@ -258,7 +259,7 @@ function SourceEditor({ source, metamodel, onClose, onCreated }: { source: Sourc
               <tbody>
                 {metamodel.objectTypes.map((t) => {
                   const l = locatorFor(t.id);
-                  const own = t.attributes;
+                  const own = storedAttributes(t.attributes);
                   return (
                     <tr key={t.id}>
                       <td>{t.name}</td>

@@ -1,7 +1,7 @@
 import type { AttributeType } from '@flow-ea/shared';
 
 /** The attribute a matrix's cells show (3.44), as the API gives it. */
-export interface CellAttribute { id: string; key: string; name: string; type: AttributeType; options: string[] }
+export interface CellAttribute { id: string; key: string; name: string; type: AttributeType; options: string[]; unit: string | null }
 
 /**
  * Colours for the values of a single select, in the order the metamodel lists its options, so that the

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { ACCESS, emailDomain, hasAccess, isAdministrator, mustUseCompanySignIn, ssoSettingsInput, announcementInput, catalogueTypeFilter, editingMarkInput, initiativeItemsInput, liveMarkInput, myPreferences, RESET_SIGN_IN_SECONDS, workspaceCopyInput, workspaceDeleteInput, workspaceRenameInput, shareLinkCreate, type ShareLanding, bulkObjectUpdate, bulkRelationshipUpdate, diagramCreate, diagramQuery, diagramOpBatch, diagramSettings, diagramUpdate, attributeCreate, attributeUpdate, diagramTypeInput, matrixCellQuery, matrixRead, metamodelDocument, objectQuery, recentObjectsQuery, objectTypeInput, reachQuery, relationshipQuery, relationshipTypeCreate, relationshipTypeInput, rootItemInput, savedViewInput, statusInput, type AiModel, type ModelLibraryList, type Role } from '@flow-ea/shared';
+import { ACCESS, emailDomain, hasAccess, isAdministrator, mustUseCompanySignIn, ssoSettingsInput, announcementInput, calculationBreakdownQuery, catalogueTypeFilter, editingMarkInput, initiativeItemsInput, liveMarkInput, myPreferences, RESET_SIGN_IN_SECONDS, workspaceCopyInput, workspaceDeleteInput, workspaceRenameInput, shareLinkCreate, type ShareLanding, bulkObjectUpdate, bulkRelationshipUpdate, diagramCreate, diagramQuery, diagramOpBatch, diagramSettings, diagramUpdate, attributeCreate, attributeUpdate, diagramTypeInput, matrixCellQuery, matrixRead, metamodelDocument, objectQuery, recentObjectsQuery, objectTypeInput, reachQuery, relationshipQuery, relationshipTypeCreate, relationshipTypeInput, rootItemInput, savedViewInput, statusInput, type AiModel, type ModelLibraryList, type Role } from '@flow-ea/shared';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyReply, type FastifyRequest, type RouteOptions } from 'fastify';
 import { parse as parseYaml, stringify as toYaml } from 'yaml';
@@ -11,6 +11,7 @@ import { LIVE_READ_ONLY, MODEL_READ_ONLY, withLiveWrites, withModelWrites, withR
 import { AppError, conflict, forbidden, invalid, notFound } from './errors.js';
 import { testLeanixConnection, type Fetch } from './connectors/leanix.js';
 import type { ModelLibrary } from './modelLibrary.js';
+import * as calculations from './repo/calculations.js';
 import * as connectors from './repo/connectors.js';
 import * as diagrams from './repo/diagrams.js';
 import { resetOrganisation } from './repo/reset.js';
@@ -614,6 +615,10 @@ export function buildApp(deps: {
   app.get(`${W}/objects/:id/dependencies`, (req) => inOrg(req, ACCESS.modelRead, (tx) => explore.dependencies(tx, ws(req), param(req, 'id', 'Object'))));
   app.get(`${W}/objects/:id/ancestors`, (req) => inOrg(req, ACCESS.modelRead, (tx) => explore.ancestors(tx, ws(req), param(req, 'id', 'Object'))));
   app.get(`${W}/objects/:id/rollup`, (req) => inOrg(req, ACCESS.modelRead, (tx) => explore.rollUp(tx, ws(req), param(req, 'id', 'Object'))));
+  app.get(`${W}/objects/:id/calculations`, (req) => inOrg(req, ACCESS.modelRead, async (tx) =>
+    calculations.calculatedValues(tx, await mm.loadMetamodel(tx), ws(req), param(req, 'id', 'Object'))));
+  app.post(`${W}/objects/:id/calculations/:attributeId`, (req) => inOrg(req, ACCESS.modelRead, async (tx) =>
+    calculations.calculationBreakdown(tx, await mm.loadMetamodel(tx), ws(req), param(req, 'id', 'Object'), param(req, 'attributeId', 'Calculated attribute'), calculationBreakdownQuery.parse(req.body))));
   app.get(`${W}/objects/:id/neighbours`, (req) => inOrg(req, ACCESS.modelRead, (tx) => explore.neighbours(tx, ws(req), param(req, 'id', 'Object'))));
   app.post(`${W}/objects/:id/reach`, (req) => inOrg(req, ACCESS.modelRead, (tx) => explore.reach(tx, ws(req), param(req, 'id', 'Object'), reachQuery.parse(req.body))));
   app.get(`${W}/objects/:id/domain-impact`, (req) => inOrg(req, ACCESS.modelRead, (tx) => {

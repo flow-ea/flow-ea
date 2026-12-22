@@ -1,3 +1,4 @@
+import { withUnit } from '../units';
 import { CARD_HEIGHT, CARD_WIDTH, calloutAttributeChoices, cardAttributesShown, isUnset, LEANIX_LINK_ATTRIBUTE, usesLeanix, canContain, connectorOf, containmentChoices, dataModelEnds, drawnAsCard, drawnParentId, familyOf, hiddenWithin, isConnectorType, isDrawnBoundary, withoutLinesTo, type DrawnLine, lineLabelOf, nestedLayout, placeableTypeIds, type Boundary, type ConnectorLine, type ContainmentChoice, type DiagramOpInput, type RelationshipType, type NestedPlacement, type Metamodel, type ObjectType } from '@flow-ea/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -55,7 +56,7 @@ type CanvasNode = ObjectFlowNode | BoundaryFlowNode | CalloutFlowNode;
 /** Shared by every card without callouts, so that those cards do not re-render when another's change (3.43). */
 const NO_CALLOUTS: CalloutView[] = [];
 /** An attribute's value as a card or callout writes it, with a dash where there is none. */
-const attributeText = (v: unknown) => (isUnset(v) ? '–' : Array.isArray(v) ? v.join(', ') : v === true ? tr('Yes') : v === false ? tr('No') : String(v));
+const attributeText = (v: unknown, unit: string | null) => (isUnset(v) ? '–' : typeof v === 'number' ? withUnit(String(v), unit) : Array.isArray(v) ? v.join(', ') : v === true ? tr('Yes') : v === false ? tr('No') : String(v));
 const isObjectNode = (n: CanvasNode): n is ObjectFlowNode => n.type === 'object';
 const edgeTypes = { relationship: RelationshipEdge };
 /** A connector's lines between two cards are drawn as one edge with this id prefix (3.24). */
@@ -145,8 +146,8 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
     if (hit && hit.theme === theme && hit.chosen === chosenKey) return hit.data;
     const status = type.statuses.find((s) => s.id === o.statusId) ?? null;
     // The attributes chosen for this card on this diagram, or its first two (3.41). A chosen one with no value still shows.
-    const details = cardAttributesShown(type.attributes, o.attributes, chosen).map((a) => `${a.name}: ${attributeText(o.attributes[a.key])}`);
-    const calloutChoices: CalloutChoice[] = calloutAttributeChoices(type.attributes).map((a) => ({ key: a.key, name: a.name, value: attributeText(o.attributes[a.key]) }));
+    const details = cardAttributesShown(type.attributes, o.attributes, chosen).map((a) => `${a.name}: ${attributeText(o.attributes[a.key], a.unit)}`);
+    const calloutChoices: CalloutChoice[] = calloutAttributeChoices(type.attributes).map((a) => ({ key: a.key, name: a.name, value: attributeText(o.attributes[a.key], a.unit) }));
     const data: ObjectNodeData = {
       object: o, type, status, details, chosenAttributes: chosen ? [...chosen] : null, colour: colourOf(type),
       leanixUrl: usesLeanix(metamodel) && !shared ? safeUrl(o.attributes[LEANIX_LINK_ATTRIBUTE.key]) : null,
@@ -219,7 +220,7 @@ function Canvas({ metamodel, diagramId }: { metamodel: Metamodel; diagramId: str
       if (c.attribute !== undefined) {
         const a = calloutAttributeChoices(type.attributes).find((x) => x.key === c.attribute);
         if (!a) continue;
-        view = { id, label: a.name, value: attributeText(o.attributes[a.key]), attribute: a.key };
+        view = { id, label: a.name, value: attributeText(o.attributes[a.key], a.unit), attribute: a.key };
       } else {
         view = { id, label: tr('Note'), value: c.text ?? '', text: c.text };
       }
