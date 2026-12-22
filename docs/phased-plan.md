@@ -19,6 +19,7 @@ This plan sequences `docs/requirements.md` against the components in `docs/archi
 | Next: Governance tasks | Built, with the gaps in its notes | Trying with a real model, and evaluating the built-in templates. The defaults listed under the phase are still to confirm |
 | Next: Matrices | Steps 1 and 3 built | Steps 2 and 4 to 6, listed as actions under the phase. New stories are needed for most of them |
 | Next: External database | Planned | Everything, listed as actions under the phase. Its story is still to write |
+| Next: Calculations | Planned | Everything, listed as actions under the phase. The defaults listed there are still to confirm |
 | Later: Reviews against sources | Built, with the gaps in its notes | Trying with real sources (GitHub, Confluence, ServiceNow) and a real model, and the evaluations of the built-in templates. The health overview (4.9) waits for phase 5b, and a catalogue filter for open findings is not built |
 | Later: Internationalisation | Built, with the gaps in its notes | A native speaker's reading of the French and Polish text. Server messages stay in English, by decision |
 
@@ -44,6 +45,7 @@ This plan sequences `docs/requirements.md` against the components in `docs/archi
 | Next | Joining | Administrators add people with a one-time password, then by email, or, on an instance set up for it, people join through the company's SSO, never both. Administrators can remove them | M | |
 | Next | Governance tasks | People holding a governance role have an AI check objects and diagrams, and apply or delete what it finds | M | |
 | Next | Matrices | A matrix can be narrowed like the catalogue, says what each cell means, and is edited, shared and exported like any other diagram | M | |
+| Next | Calculations | Objects show values worked out from what they are related to, such as the total value of the benefits an initiative delivers, as an Administrator defines them | L |  |
 | Later | Scenarios | Scenarios can be authored and presented on diagrams, if they are still wanted | L | |
 | Later | Integrations | Webhooks, source-of-record sync, the model query builder and summary exports | L | |
 | Later | Internationalisation | The interface can be used in English, French or Polish, chosen per person | M | |
@@ -818,6 +820,67 @@ Added 2026-12-21 at the product owner's request. An installation chooses where P
 
 **Exit:** a new installation runs on a managed Postgres over verified TLS, takes and restores a backup with the usual scripts, and an existing installation moves its data across by following the documentation. An installation on the bundled database upgrades with nothing to do.
 
+## Next: Calculations
+
+**Stories:** 1.27 to 1.31, 2.20, 3.45, 4.11 and 4.12, with 1.16, 4.10 and 12.6 where they meet a calculated attribute
+
+Added 2026-12-22 at the product owner's request. The example is an Initiative that delivers Benefits, and people wanting the total value of what it delivers. The calculation belongs to the object type and not to the relationship type: the relationship is only the path it follows, so one relationship type can serve any number of calculations, and nothing about benefits is built in.
+
+**Decisions** (product owner, 2026-12-22)
+- When several initiatives deliver the same benefit, each shows its full value. Splitting it by a percentage on the relationship is an option of the calculation (1.29), built in step 3.
+- The first release covers the object's page only, to try the design before the more expensive parts.
+- Missing values do not hide a result or count silently as zero. The result shows with how many are missing.
+- A number attribute has one unit, set by the Administrator. Values in different currencies, and exchange rates, are not planned.
+- Results are mainly for architects and initiative owners, so they show in the views people already use: the object's page with its breakdown, then the catalogue and cards, then totals in the catalogue and matrices. The steps stay in the order below. A dashboard for executives is not planned.
+
+**Defaults to confirm**
+- Results are worked out when read and never stored, as rolled-up relationships are. So Live and the editing workspace each show their own, promotion has nothing to copy, and a result has no history and emits no event. A trend over time would need snapshots, which versions (9.6) may give.
+- With nothing related, a count or sum is 0, and an average, lowest or highest is empty. When things are related but none has a value, there is no result, only the gap.
+- An average leaves out missing values. A lowest or highest works on dates as well as numbers, such as the latest end date in a programme.
+- A calculated attribute is inherited, can be defined on the root type and can be switched off there, as other attributes are (1.6, 1.23, 1.24).
+- Until step 3 a calculation follows one relationship type that is really in the model, and not a derived one through a connector (2.18).
+- Until step 5 a calculation cannot use another calculated attribute.
+- Anyone who can read the object can see its results and what is behind them, since roles do not limit reading within a workspace.
+
+**Step 1: On the object's page** (1.27, 1.28, 2.20)
+- [ ] Add the unit to number attributes, on object and relationship types, and show it wherever their values show.
+- [ ] Add `calculated` as an attribute type in `packages/shared/src/metamodel.ts`, with its definition checked against the metamodel by one function both sides use. The definition leaves room for the share, children, further steps and a formula, so that later steps change no existing calculation.
+- [ ] Store the unit and definition on `app.attributes` in a migration, naming relationship types, attributes and statuses by id, and by name in the metamodel file.
+- [ ] Refuse deleting or retyping what a calculation uses, naming the calculation, beside the existing guards in `repo/metamodel.ts`.
+- [ ] Refuse a value for a calculated attribute in `validateAttributes`, and check the routes that do not rely on it: `repo/imports.ts`, bulk edits, retyping and merging attributes, and findings.
+- [ ] Work results out in a new `repo/calculations.ts`, for many objects in one query, although the page needs one, so that step 2 does not replace it. Use Postgres's `numeric`, so that money adds up exactly.
+- [ ] Answer results apart from an object's `attributes`, so that a program that reads an object and writes it back does not send them.
+- [ ] Add the calculation to the attribute form on the Metamodel page, and the result with its breakdown to the object's page, the breakdown with the catalogue's filter panel (4.10).
+- [ ] Carry units and calculations through metamodel export, import, merge and preview (1.16), then run `npm run schema -w @flow-ea/shared`.
+- [ ] Describe the routes and answers in `apps/api/spec/`, translate the new text, and document it: the user guide's pages on the metamodel and on objects, and `reference/metamodel-format.md`.
+- [ ] Add benefits and a calculation to the trial's Acme data, for trying it and for a screenshot.
+
+**Step 2: In lists and on cards** (3.45, 4.11)
+- [ ] Measure sorting and filtering at N3 scale first, since both work a result out for every matching object. If it misses N2's 2 seconds, settle whether to store results or to offer the column without sorting before building the rest.
+- [ ] Add catalogue columns, sorting, filtering and CSV export.
+- [ ] Offer calculated attributes on cards and callouts, and check what a share link sends.
+
+**Step 3: Shares, children and longer paths** (1.29, 1.30)
+- [ ] Add the share, and warn when the percentages for one object come to more than 100.
+- [ ] Include children, using the hierarchy choice that matrices and hierarchy diagrams have (`hierarchicalRelationshipTypes`), with a limit on depth and no counting twice.
+- [ ] Follow up to three relationship types, including those derived through a connector (2.18). Decide first how a share applies over several steps.
+
+**Step 4: Totals** (4.12)
+- [ ] Total a column in the catalogue, counting each object behind it once.
+- [ ] Do the same in a matrix, together with the row and column totals under [Next: Matrices](#next-matrices), step 4.
+
+Without step 4 Flow says what one initiative delivers, and not what all of them deliver. That order is decided, since architects and initiative owners need the single initiative first.
+
+**Step 5: Formulas** (1.31)
+- [ ] Choose a small expression language with its own parser, never evaluated as code or passed to the database as text.
+- [ ] Check units and circular references when a formula is saved, and again when anything it uses changes.
+
+**Risks**
+- Sorting and filtering may be too slow at N3 scale. Step 2 measures it before anything is built on it.
+- People may add up initiatives that share a benefit. From step 1 the breakdown says which benefits others also count, and step 4 gives a total that is right.
+
+**Exit:** an Administrator defines Total benefit value on Initiative without any code. Its page shows the total of its realised benefits, how many have no value and which are shared with other initiatives. An architect sorts the catalogue by it at N3 scale within N2's 2 seconds, and the total for all initiatives counts each benefit once.
+
 ## Later: Scenarios
 
 **Stories:** 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 6.6
@@ -1032,6 +1095,7 @@ These are gaps and conflicts found while reviewing the requirements. They should
 | Where does the documentation for users and those running Flow live? | Decided 2026-12-14: an Astro Starlight site in `apps/docs`, built into the web image and served publicly at `/docs` (16.6), one page per topic, in English with French and Polish beside it. Developer documents (requirements, this plan, architecture, technical debt) stay in `docs/` as Markdown | The user manual, operations guide and metamodel format moved out of `docs/`. A story is not done until those pages describe it (the rule at the top of the requirements, and N20), including upgrade notes for existing installations, and the app's Help opens the page about the screen (`help.ts`, checked by `help.test.ts`). The colours come from `TOKENS` in `packages/shared`, shared with the app |
 | How are the API and events documented? | Decided 2026-12-16: OpenAPI and AsyncAPI documents generated from the API's own zod schemas, published in the documentation site beside written guides (13.9, 18.13). Generated rather than written by hand so that they cannot drift, and checked by every API test (N21) | Any change to an interface changes `apps/api/spec/` in the same piece of work, or the tests fail. Keys, quotas and MCP stay open in phase 6 |
 | Must Postgres run in Docker? | Decided 2026-12-21: no. The bundled container stays the default, and an installation may choose a Postgres server of its own, such as a managed cloud database | Next: External database plans it. Docker remains the delivery format for everything else |
+| Can Flow calculate values from relationships? | Decided 2026-12-22: yes, as calculated attributes an Administrator defines on an object type, following a relationship type. They are worked out on demand, as rolled-up relationships are, and never stored | Next: Calculations plans it, starting with the object's page. No history of a result is kept, and no event is emitted when one changes |
 
 **Still needed**
 
