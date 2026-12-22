@@ -831,6 +831,7 @@ Added 2026-12-22 at the product owner's request. The example is an Initiative th
 - The first release covers the object's page only, to try the design before the more expensive parts.
 - Missing values do not hide a result or count silently as zero. The result shows with how many are missing.
 - A number attribute has one unit, set by the Administrator. Values in different currencies, and exchange rates, are not planned.
+- Results are mainly for architects and initiative owners, so they show in the views people already use: the object's page with its breakdown, then the catalogue and cards, then totals in the catalogue and matrices. The steps stay in the order below. A dashboard for executives is not planned.
 
 **Defaults to confirm**
 - Results are worked out when read and never stored, as rolled-up relationships are. So Live and the editing workspace each show their own, promotion has nothing to copy, and a result has no history and emits no event. A trend over time would need snapshots, which versions (9.6) may give.
@@ -868,7 +869,7 @@ Added 2026-12-22 at the product owner's request. The example is an Initiative th
 - [ ] Total a column in the catalogue, counting each object behind it once.
 - [ ] Do the same in a matrix, together with the row and column totals under [Next: Matrices](#next-matrices), step 4.
 
-Without step 4 Flow says what one initiative delivers, and not what all of them deliver. If that is wanted sooner, this step can come before step 3, but a total of shared values then waits for both.
+Without step 4 Flow says what one initiative delivers, and not what all of them deliver. That order is decided, since architects and initiative owners need the single initiative first.
 
 **Step 5: Formulas** (1.31)
 - [ ] Choose a small expression language with its own parser, never evaluated as code or passed to the database as text.
