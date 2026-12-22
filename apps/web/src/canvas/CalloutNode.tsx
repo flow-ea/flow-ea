@@ -60,7 +60,7 @@ function CalloutNodeView({ id, data, selected }: NodeProps<CalloutFlowNode>) {
       {!overlaps && width > 0 && (
         <svg className="callout-line" width="1" height="1" aria-hidden>
           <line x1={edge.x} y1={edge.y} x2={centre.x} y2={centre.y} />
-          <circle cx={edge.x} cy={edge.y} r={3.5} />
+          <circle cx={edge.x} cy={edge.y} r={3.5} stroke="none" />
         </svg>
       )}
       <div className="callout" data-note={view.text !== undefined || undefined}>
