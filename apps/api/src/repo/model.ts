@@ -1,6 +1,6 @@
 import {
   carriesChange, connectorOf, type ConnectorEnd,
-  canContain, containmentOptions, endFits, familyOf, lineageOf, objectLink, rootExclusionsOf, rootOf, uniqueKey, validateAttributes, type AttributeDef, type Cardinality, type FieldError, type HierarchyChild, type ObjectLink,
+  canContain, containmentOptions, endFits, familyOf, lineageOf, objectLink, rootExclusionsOf, rootOf, storedCalculation, uniqueKey, validateAttributes, type AttributeDef, type Cardinality, type FieldError, type HierarchyChild, type ObjectLink,
 } from '@flow-ea/shared';
 import { recordChange, recordChanges, type EntityKind } from '../changes.js';
 import type { Ctx } from '../context.js';
@@ -19,7 +19,7 @@ import { closeFindingsForChange } from './reviews.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const toAttribute = (r: any): AttributeDef => ({
   id: r.id, key: r.key, name: r.name, type: r.type, required: r.required, unique: r.is_unique,
-  defaultValue: r.default_value, options: r.options, targetObjectTypeId: r.target_object_type_id, unit: r.unit, calculation: r.calculation, position: r.position,
+  defaultValue: r.default_value, options: r.options, targetObjectTypeId: r.target_object_type_id, unit: r.unit, calculation: storedCalculation(r.calculation), position: r.position,
 });
 export const toObject = (r: any) => ({
   id: r.id, workspaceId: r.workspace_id, objectTypeId: r.object_type_id, statusId: r.status_id, name: r.name,

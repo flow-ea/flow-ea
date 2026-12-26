@@ -40,6 +40,7 @@ objectTypes:
           function: sum                         # or count, average, lowest, highest
           attribute: Yearly cost                # left out for a count
           statuses: [Live]                      # optional: only objects with one of these
+          where: { attribute: Tier, values: [Gold] }   # optional: only objects with one of these values (1.32)
 relationshipTypes:
   - { name: owns, inverseName: is owned by, source: Team, target: Application, cardinality: one_to_many }
 diagramTypes:
@@ -57,7 +58,7 @@ The API checks these too, and refuses the whole file, naming each problem, if an
 - Parent types do not form a loop.
 - A reference attribute names its `targetType`. Select attributes have at least one option, and only select attributes have options. Options differ from each other. Boolean, long text and multi-select attributes cannot be unique. A unique, user or reference attribute has no default, and any other default must be a valid value.
 - Only a number attribute has a `unit`.
-- A `calculated` attribute has a `calculation`, belongs to an object type or the root, and is not required, unique or given a default. Its `path` has one step, naming a relationship type in the file by its name and both ends, with the attribute's own type at the end the `direction` starts from (`outgoing` from the source, `incoming` from the target, or `either` when it fits both). Its `attribute` and `statuses` are ones the objects at the other end have. A sum or average needs a number attribute, a lowest or highest a number or date, and none may itself be calculated.
+- A `calculated` attribute has a `calculation`, belongs to an object type or the root, and is not required, unique or given a default. Its `path` has one step, naming a relationship type in the file by its name and both ends, with the attribute's own type at the end the `direction` starts from (`outgoing` from the source, `incoming` from the target, or `either` when it fits both). Its `attribute` and `statuses` are ones the objects at the other end have. A sum or average needs a number attribute, a lowest or highest a number or date, and none may itself be calculated. A `where` names a single or multi select attribute that those objects have, and options of it.
 - A connector's `provider` and `consumer` each name exactly one relationship type that has the type, or one of its parents, at one end.
 - `excludes` needs a `root` in the file, and names root attributes and relationship types with the root at an end.
 - A type with `carriesChange` needs the organisation to have a Live workspace (1.22).

@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
-import { CalculationFields, calculationOf, describeCalculation, draftOf } from '../components/CalculationFields';
+import { CalculationFields, calculationOf, describeCalculation, draftOf, missingFrom } from '../components/CalculationFields';
 import { ErrorMessage, Field, Panel, Swatch, useAction, Disclosure } from '../components/ui';
 import { useSession } from '../session';
 import { DIAGRAM_TYPES, diagramTypesOf, FILES, relationshipsOf, resolveSelection, treeHas, typeTree, type RelationshipRow, type Selection, type TreeNode } from './metamodelNavigation';
@@ -102,7 +102,7 @@ function AttributeEditor({ url, initial, m, typeId, mergeable = false, onDone }:
   };
   const submit = async (merge?: string[]) => {
     const chosen = isCalculated ? calculationOf(calculation) : null;
-    if (isCalculated && !chosen) { a.fail(calculation.step ? tr('Choose the attribute to use') : tr('Choose a relationship to follow')); return; }
+    if (isCalculated && !chosen) { a.fail(missingFrom(calculation) ?? ''); return; }
     const rules = isCalculated ? { required: false, unique: false, defaultValue: null, calculation: chosen } : { required, unique, defaultValue: parseDefault() };
     const counted = type === 'number' ? { unit: unit.trim() || null } : {};
     const list = isSelect ? options.split(',').map((s) => s.trim()).filter(Boolean) : [];

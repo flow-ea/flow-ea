@@ -5,7 +5,10 @@
     "objectTypes": [
       {
         "name": "Benefit", "pluralName": "Benefits", "description": "Something worth having that a project delivers.", "icon": "package", "colour": "#0f766e",
-        "attributes": [{ "name": "Yearly value", "type": "number", "unit": "£" }]
+        "attributes": [
+          { "name": "Yearly value", "type": "number", "unit": "£" },
+          { "name": "Kind", "type": "single_select", "options": ["Direct", "Indirect"] }
+        ]
       },
       {
         "name": "Project", "pluralName": "Projects", "description": "Work that delivers benefits.", "icon": "workflow", "colour": "#b45309",
@@ -13,6 +16,13 @@
           {
             "name": "Total benefit value", "type": "calculated",
             "calculation": { "path": [{ "relationship": "delivers", "source": "Project", "target": "Benefit", "direction": "outgoing" }], "function": "sum", "attribute": "Yearly value" }
+          },
+          {
+            "name": "Direct benefit value", "type": "calculated",
+            "calculation": {
+              "path": [{ "relationship": "delivers", "source": "Project", "target": "Benefit", "direction": "outgoing" }], "function": "sum", "attribute": "Yearly value",
+              "where": { "attribute": "Kind", "values": ["Direct"] }
+            }
           },
           {
             "name": "Benefits live now", "type": "calculated",
@@ -79,9 +89,9 @@
 
     { "type": "Project", "name": "Customer platform renewal", "status": "Live" },
     { "type": "Project", "name": "Move to the cloud", "status": "Proposed" },
-    { "type": "Benefit", "name": "Lower hosting costs", "status": "Proposed", "attributes": { "Yearly value": 180000 } },
-    { "type": "Benefit", "name": "Faster order handling", "status": "Live", "attributes": { "Yearly value": 240000 } },
-    { "type": "Benefit", "name": "Fewer customer complaints", "status": "Proposed" }
+    { "type": "Benefit", "name": "Lower hosting costs", "status": "Proposed", "attributes": { "Yearly value": 180000, "Kind": "Direct" } },
+    { "type": "Benefit", "name": "Faster order handling", "status": "Live", "attributes": { "Yearly value": 240000, "Kind": "Indirect" } },
+    { "type": "Benefit", "name": "Fewer customer complaints", "status": "Proposed", "attributes": { "Kind": "Indirect" } }
   ],
   "relationships": [
     { "source": "Customer platform renewal", "type": "delivers", "target": "Lower hosting costs" },

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { withTx } from '../src/db.js';
 import { ok, seedOrg, startTestApp, type TestApp } from './helpers.js';
 
 let t: TestApp;
@@ -266,6 +267,114 @@ describe('calculated attributes (1.28, 2.20)', () => {
     const bad = await load(other.admin, other.M, doc);
     expect(bad.status).toBe(400);
     expect(JSON.stringify(bad.body)).toMatch(/Benefit has no attribute \\?"Worth/);
+  });
+
+  it('1.32: counts only the objects whose attribute has a chosen value, leaving out those with none', async () => {
+    const s = await setup('where');
+    const kind = ok(await s.attribute(s.benefit, { name: 'Kind', type: 'single_select', options: ['Direct', 'Indirect', 'Unclear'] }), 201);
+    const areas = ok(await s.attribute(s.benefit, { name: 'Areas', type: 'multi_select', options: ['Cost', 'Risk', 'Speed'] }), 201);
+    const where = (a: { id: string }, ...values: string[]) => ({ where: { attributeId: a.id, values } });
+    const direct = ok(await s.calculated('Direct', where(kind, 'Direct')), 201);
+    ok(await s.calculated('Either', where(kind, 'Direct', 'Indirect')), 201);
+    ok(await s.calculated('Areas', where(areas, 'Cost', 'Risk')), 201);
+    ok(await s.calculated('Realised direct', { ...where(kind, 'Direct'), statusIds: [s.realised] }), 201);
+    ok(await s.calculated('All'), 201);
+    const crm = await s.object(s.initiative, 'CRM');
+    const cloud = await s.object(s.initiative, 'Cloud');
+    const benefits = [
+      await s.object(s.benefit, 'A', { [s.value.key]: 1, [kind.key]: 'Direct', [areas.key]: ['Cost', 'Risk'] }, s.realised),
+      await s.object(s.benefit, 'B', { [s.value.key]: 2, [kind.key]: 'Indirect', [areas.key]: ['Speed'] }, s.realised),
+      await s.object(s.benefit, 'C', { [s.value.key]: 4 }, s.realised),
+      await s.object(s.benefit, 'D', { [kind.key]: 'Direct' }, s.planned),
+    ];
+    for (const b of benefits) await s.relate(crm.id, b.id);
+    for (const b of benefits.slice(1, 3)) await s.relate(cloud.id, b.id);
+    const v = await s.values(crm.id);
+    expect(v.Direct).toMatchObject({ value: 1, objects: 2, missing: 1 });
+    expect(v.Either).toMatchObject({ value: 3, objects: 3, missing: 1 });
+    expect(v.Areas).toMatchObject({ value: 1, objects: 1, missing: 0 });
+    expect(v['Realised direct']).toMatchObject({ value: 1, objects: 1, missing: 0 });
+    expect(v.All).toMatchObject({ value: 7, objects: 4, missing: 1 });
+    // Everything Cloud delivers is left out, which is the same as delivering nothing.
+    expect((await s.values(cloud.id)).Direct).toMatchObject({ value: 0, objects: 0, missing: 0 });
+    const behind = ok(await s.viewer.post(`${s.W}/objects/${crm.id}/calculations/${direct.id}`));
+    expect(behind).toMatchObject({ total: 2, items: [{ name: 'D', value: null }, { name: 'A', value: 1 }] });
+  });
+
+  it('1.32: refuses a condition that does not fit, and losing what one uses', async () => {
+    const s = await setup('wherenot');
+    const kind = ok(await s.attribute(s.benefit, { name: 'Kind', type: 'single_select', options: ['Direct', 'Indirect'] }), 201);
+    const own = ok(await s.attribute(s.initiative, { name: 'Size', type: 'single_select', options: ['Big'] }), 201);
+    const bad = async (where: unknown, status: number, reason?: RegExp) => {
+      const r = await s.calculated('Bad', { where });
+      expect(r.status).toBe(status);
+      if (reason) expect(r.body.message).toMatch(reason);
+    };
+    await bad({ attributeId: kind.id, values: [] }, 400);
+    await bad({ attributeId: kind.id, values: ['Sideways'] }, 422, /Kind has no option "Sideways"/);
+    await bad({ attributeId: s.value.id, values: ['1'] }, 422, /single or multi select attribute of Benefit/);
+    await bad({ attributeId: own.id, values: ['Big'] }, 422, /single or multi select attribute of Benefit/);
+    const direct = ok(await s.calculated('Direct', { where: { attributeId: kind.id, values: ['Direct'] } }), 201);
+    const named = (r: { status: number; body: any }) => { expect(r.status).toBe(409); expect(r.body.message).toMatch(/Initiative's Direct is calculated/); };
+    named(await s.admin.del(`${s.M}/attributes/${kind.id}`));
+    named(await s.admin.patch(`${s.M}/attributes/${kind.id}`, { type: 'text', options: [] }));
+    named(await s.admin.patch(`${s.M}/attributes/${kind.id}`, { options: ['Indirect'] }));
+    ok(await s.admin.patch(`${s.M}/attributes/${kind.id}`, { options: ['Direct', 'Other'] }));
+    // Merged into the root, it is still what the calculation counts by.
+    const root = ok(await s.admin.get(s.M)).root.id as string;
+    const merged = ok(await s.attribute(root, { name: 'Kind', type: 'single_select', options: ['Direct', 'Other'], merge: [kind.id] }), 201);
+    const now = ok(await s.admin.get(s.M)).objectTypes.find((x: any) => x.id === s.initiative).attributes.find((a: any) => a.id === direct.id);
+    expect(now.calculation).toMatchObject({ attributeId: s.value.id, where: { attributeId: merged.id, values: ['Direct'] } });
+    ok(await s.admin.patch(`${s.M}/attributes/${direct.id}`, { calculation: s.calculation() }));
+    ok(await s.admin.del(`${s.M}/attributes/${merged.id}`), 204);
+  });
+
+  it('1.32, 1.24: an object whose type has switched the attribute off does not count, whatever it still holds', async () => {
+    const s = await setup('whereoff');
+    const root = ok(await s.admin.get(s.M)).root.id as string;
+    const kind = ok(await s.attribute(root, { name: 'Kind', type: 'single_select', options: ['Direct'] }), 201);
+    const saving = ok(await s.admin.post(`${s.M}/object-types`, { name: 'Saving', pluralName: 'Savings', parentTypeId: s.benefit }), 201).id;
+    ok(await s.calculated('Direct', { where: { attributeId: kind.id, values: ['Direct'] } }), 201);
+    const crm = await s.object(s.initiative, 'CRM');
+    for (const [typeId, name] of [[s.benefit, 'Plain'], [saving, 'Saved']] as const) await s.relate(crm.id, (await s.object(typeId, name, { [s.value.key]: 5, [kind.key]: 'Direct' })).id);
+    expect((await s.values(crm.id)).Direct.value).toBe(10);
+    ok(await s.admin.send('PUT', `${s.M}/object-types/${saving}/root-items/${kind.id}`, { inherited: false }));
+    expect((await s.values(crm.id)).Direct).toMatchObject({ value: 5, objects: 1 });
+  });
+
+  it('1.32, 1.16: a condition travels in a metamodel file, by name', async () => {
+    const s = await setup('wherefile');
+    const kind = ok(await s.attribute(s.benefit, { name: 'Kind', type: 'single_select', options: ['Direct', 'Indirect'] }), 201);
+    ok(await s.calculated('Direct', { where: { attributeId: kind.id, values: ['Direct'] } }), 201);
+    const file = ok(await s.admin.get(`${s.M}/export?format=json`));
+    const doc = JSON.parse(typeof file === 'string' ? file : JSON.stringify(file));
+    const calc = doc.objectTypes.find((x: any) => x.name === 'Initiative').attributes[0].calculation;
+    expect(calc.where).toEqual({ attribute: 'Kind', values: ['Direct'] });
+    const load = (client: typeof s.admin, M: string, path = 'import') => client.post(`${M}/${path}`, { format: 'json', content: JSON.stringify(doc) });
+    expect(ok(await load(s.admin, s.M, 'import/preview')).changes).toEqual([]);
+    const other = await seedOrg(t, 'wherefiletwo');
+    ok(await load(other.admin, other.M), 201);
+    const made = ok(await other.admin.get(other.M));
+    const of = (type: string, name: string) => made.objectTypes.find((x: any) => x.name === type).attributes.find((a: any) => a.name === name);
+    expect(of('Initiative', 'Direct').calculation.where).toEqual({ attributeId: of('Benefit', 'Kind').id, values: ['Direct'] });
+    calc.where.values = ['Indirect'];
+    expect(ok(await load(other.admin, other.M, 'import/preview')).changes).toMatchObject([{ kind: 'attribute', action: 'update', name: 'Direct', fields: ['calculation'] }]);
+    calc.where.values = ['Sideways'];
+    const bad = await load(other.admin, other.M);
+    expect(bad.status).toBe(400);
+    expect(JSON.stringify(bad.body)).toMatch(/Kind has no option/);
+  });
+
+  it('1.32: a calculation saved before conditions existed still works, and says it has none', async () => {
+    const s = await setup('whereold');
+    const total = ok(await s.calculated('Total'), 201);
+    const { id: userId } = ok(await s.admin.get('/api/me')).user;
+    const { rowCount } = await withTx(t.pool, { orgId: s.org, userId }, (tx) => tx.query("UPDATE app.attributes SET calculation = calculation - 'where' WHERE id = $1 AND calculation ? 'where' RETURNING id", [total.id]));
+    expect(rowCount).toBe(1);
+    expect(ok(await s.admin.get(s.M)).objectTypes.find((x: any) => x.id === s.initiative).attributes.find((a: any) => a.id === total.id).calculation.where).toBeNull();
+    const crm = await s.object(s.initiative, 'CRM');
+    await s.relate(crm.id, (await s.object(s.benefit, 'A', { [s.value.key]: 3 })).id);
+    expect((await s.values(crm.id)).Total.value).toBe(3);
   });
 
   it('keeps one organisation from another\'s calculations', async () => {

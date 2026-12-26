@@ -19,23 +19,6 @@ Each has a name, plural name, icon, colour and shape, plus an optional **Canvas 
 - **Attributes:** text, long text, number, date, yes or no, single select, multi select, URL, user or a reference to an object. They can be required or unique. A number can have a **Unit**, such as £ or days, which shows beside its values. The unit is only a label: changing it converts nothing. An object type can also have [calculated attributes](#calculated-attributes).
 - **Statuses:** such as Proposed, Live, Deprecated and Retired.
 
-### Calculated attributes
-
-A calculated attribute is worked out by Flow from the objects related to each object, so nobody enters it. For example, if projects deliver benefits, a project can show the total value of the benefits it delivers. People see the result on [the object's page](/docs/user-guide/objects/#calculated-values).
-
-To add one, choose **Add attribute** on the type, set **Type** to **Calculated**, and choose:
-
-- **Follow:** the relationship from each object to those it is worked out from, such as "delivers Benefit". A relationship type that joins a type to itself can be followed one way or either way.
-- **Work out:** the count, sum, average, lowest or highest.
-- **Of attribute:** the number to use, from the objects at the other end. The lowest and highest also work on dates. A count needs none.
-- **Only with status:** tick statuses to use only the objects that have one of them. With none ticked, all are used.
-
-The result takes the unit of the attribute it uses. Subtypes inherit the calculation, and one added to the root type applies to every type that does not switch it off.
-
-A calculated attribute can't be required or unique or have a default, and an attribute can't be changed to or from calculated: delete it and add another. While a calculation uses a relationship type, attribute or status, that can't be deleted or changed in a way that would break the calculation, and the message names the calculation. Change or delete the calculation first.
-
-For now, a calculation follows one relationship type, can't use another calculated attribute, and can't follow lines drawn by a [connector](/docs/user-guide/diagrams/#connect-through-an-interface). Results show only on the object's page, and not in the Catalogue, on cards or in exports.
-
 **Specialises** makes one type a subtype of another. A subtype inherits its parent's attributes and relationships, and appears wherever its parent is allowed. A type has one parent at most.
 
 **Draw as a connector** turns a type's objects into lines on diagrams, as described in [Connect through an interface](/docs/user-guide/diagrams/#connect-through-an-interface). Choose two of its relationship types:
@@ -46,6 +29,26 @@ For now, a calculation follows one relationship type, can't use another calculat
 Subtypes inherit the setting. Turning it off draws the type's objects as cards again, and any placed as cards before it was turned on come back. A diagram type must include the type for its lines to show.
 
 **Carries change** makes a type's objects initiatives, as described in [Live and initiatives](/docs/user-guide/live-and-initiatives/). It's offered once there is a Live workspace, and subtypes inherit it. It can't be turned off while the type has objects.
+
+### Calculated attributes
+
+A calculated attribute is worked out by Flow from the objects related to each object, so nobody enters it. For example, if projects deliver benefits, a project can show the total value of the benefits it delivers. People see the result on [the object's page](/docs/user-guide/objects/#calculated-values).
+
+To add one, choose **Add attribute** on the type, set **Type** to **Calculated**, and choose:
+
+- **Follow:** the relationship from each object to those it is worked out from, such as "delivers Benefit". A relationship type that joins a type to itself can be followed one way or either way.
+- **Work out:** the count, sum, average, lowest or highest.
+- **Of attribute:** the number to use, from the objects at the other end. The lowest and highest also work on dates. A count needs none.
+- **Only with status:** tick statuses to use only the objects that have one of them. With none ticked, all are used.
+- **Only where:** choose a select attribute of the related objects and tick the values to use. For example, tick Direct for the attribute Kind to total only direct benefits. Objects with no value for the attribute are left out. For a multi select, one matching value is enough.
+
+To show direct and indirect benefits separately, add a calculated attribute for each.
+
+The result takes the unit of the attribute it uses. Subtypes inherit the calculation, and one added to the root type applies to every type that does not switch it off.
+
+A calculated attribute can't be required or unique or have a default, and an attribute can't be changed to or from calculated: delete it and add another. While a calculation uses a relationship type, attribute, status or option, that can't be deleted or changed in a way that would break the calculation, and the message names the calculation. Change or delete the calculation first.
+
+For now, a calculation follows one relationship type, can't use another calculated attribute, and can't follow lines drawn by a [connector](/docs/user-guide/diagrams/#connect-through-an-interface). Results show only on the object's page, and not in the Catalogue, on cards or in exports.
 
 ## Relationship types
 

@@ -1,6 +1,6 @@
 import {
   attributeChanges, attributeDefinitionIssues, calculationFromDocument, calculationIssues, calculationToDocument, connectorIssues, connectorRelationshipsNamed, diagramTypeChanges, mergedOptions, mergeKey, objectTypeChanges, objectTypeOf, planMerge,
-  relationshipTypeChanges, rootChanges, sameCalculation, sameName, statusChanges, type ConnectorSetting, DATA_MODEL_ATTRIBUTE_KEYS, DATA_MODEL_ATTRIBUTES, DATA_MODEL_ENDS, familyOf, lineageOf, rootExclusionsOf, slugify, storedAttributes, type TypeNode, type AttributeDef, type AttributeType, type Calculation, type Metamodel,
+  relationshipTypeChanges, rootChanges, sameCalculation, sameName, statusChanges, type ConnectorSetting, DATA_MODEL_ATTRIBUTE_KEYS, DATA_MODEL_ATTRIBUTES, DATA_MODEL_ENDS, familyOf, lineageOf, rootExclusionsOf, slugify, storedAttributes, storedCalculation, type TypeNode, type AttributeDef, type AttributeType, type Calculation, type Metamodel,
   type MetamodelDocument, type ObjectType, type DiagramType, type RelationshipType, type Status,
 } from '@flow-ea/shared';
 import { recordChange, recordChanges } from '../changes.js';
@@ -13,7 +13,7 @@ import { loadTypeNodes, rootTypeId, typeNodesFrom } from './typeNodes.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const toAttribute = (r: any): AttributeDef => ({
   id: r.id, key: r.key, name: r.name, type: r.type, required: r.required, unique: r.is_unique,
-  defaultValue: r.default_value, options: r.options, targetObjectTypeId: r.target_object_type_id, unit: r.unit, calculation: r.calculation, position: r.position,
+  defaultValue: r.default_value, options: r.options, targetObjectTypeId: r.target_object_type_id, unit: r.unit, calculation: storedCalculation(r.calculation), position: r.position,
 });
 const toStatus = (r: any): Status => ({ id: r.id, name: r.name, colour: r.colour, position: r.position });
 
@@ -199,7 +199,7 @@ async function recheckCalculations(tx: Tx) {
 async function refuseIfCalculatedFrom(tx: Tx, id: string, name: string) {
   const { rows: [use] } = await tx.query(
     `SELECT a.name, t.name AS type_name FROM app.attributes a JOIN app.object_types t ON t.id = a.object_type_id
-     WHERE a.id <> $1::uuid AND (a.calculation->>'attributeId' = $1::text OR a.calculation->'statusIds' ? $1::text OR a.calculation->'path' @> jsonb_build_array(jsonb_build_object('relationshipTypeId', $1::text)))
+     WHERE a.id <> $1::uuid AND (a.calculation->>'attributeId' = $1::text OR a.calculation->'statusIds' ? $1::text OR a.calculation->'where'->>'attributeId' = $1::text OR a.calculation->'path' @> jsonb_build_array(jsonb_build_object('relationshipTypeId', $1::text)))
      ORDER BY lower(t.name), lower(a.name) LIMIT 1`,
     [id],
   );
@@ -474,7 +474,7 @@ export async function updateAttribute(tx: Tx, ctx: Ctx, id: string, i: {
     options: i.options ?? (b.options as string[]),
     // A unit goes with the numbers it describes, so giving the attribute another type drops it.
     unit: (i.type ?? b.type) !== 'number' && i.unit === undefined ? null : i.unit === undefined ? b.unit as string | null : i.unit,
-    calculation: i.calculation ?? (b.calculation as Calculation | null),
+    calculation: i.calculation ?? storedCalculation(b.calculation),
   };
   if (next.type !== b.type && (next.type === 'calculated' || b.type === 'calculated')) {
     throw conflict(`${b.name} cannot ${b.type === 'calculated' ? 'stop being calculated' : 'become calculated'}. Add another attribute instead`, [{ field: 'type', message: 'Add another attribute instead' }]);
@@ -513,7 +513,8 @@ export async function updateAttribute(tx: Tx, ctx: Ctx, id: string, i: {
   );
   const state = toAttribute(rows[0]);
   await recordChange(tx, ctx, { kind: 'attribute', id, action: 'updated', before: toAttribute(b), after: state });
-  if (next.type !== b.type) await recheckCalculations(tx);
+  // An option taken away may be one a calculation counts by (1.32).
+  if (next.type !== b.type || removed.length) await recheckCalculations(tx);
   return state;
 }
 
@@ -661,9 +662,12 @@ async function absorbAttributes(tx: Tx, ctx: Ctx, i: { name: string; type: Attri
     options,
     /** Moves the values, and what calculations use, once the new attribute exists. */
     moveTo: async ({ id, key }: { id: string; key: string }) => {
-      const { rows: using } = await tx.query("SELECT * FROM app.attributes WHERE calculation->>'attributeId' = ANY($1::text[])", [rows.map((r) => r.id)]);
+      const { rows: using } = await tx.query("SELECT * FROM app.attributes WHERE calculation->>'attributeId' = ANY($1::text[]) OR calculation->'where'->>'attributeId' = ANY($1::text[])", [rows.map((r) => r.id)]);
       for (const u of using) {
-        const { rows: [next] } = await tx.query("UPDATE app.attributes SET calculation = jsonb_set(calculation, '{attributeId}', to_jsonb($2::text)) WHERE id = $1 RETURNING *", [u.id, id]);
+        const old = storedCalculation(u.calculation)!;
+        const moved = (x: string) => (rows.some((r) => r.id === x) ? id : x);
+        const calculation: Calculation = { ...old, attributeId: old.attributeId && moved(old.attributeId), where: old.where && { ...old.where, attributeId: moved(old.where.attributeId) } };
+        const { rows: [next] } = await tx.query('UPDATE app.attributes SET calculation = $2 WHERE id = $1 RETURNING *', [u.id, JSON.stringify(calculation)]);
         await recordChange(tx, ctx, { kind: 'attribute', id: u.id, action: 'updated', before: toAttribute(u), after: toAttribute(next) });
       }
       for (const c of rows.filter((x) => x.key !== key)) {

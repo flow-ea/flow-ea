@@ -446,6 +446,34 @@
               },
               "default": [],
               "description": "Only objects with one of these statuses count. Left out, all do"
+            },
+            "where": {
+              "type": "object",
+              "properties": {
+                "attribute": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "A single or multi select attribute of the objects reached"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "minItems": 1,
+                  "maxItems": 200,
+                  "description": "Options of it, any one of which is enough"
+                }
+              },
+              "required": [
+                "attribute",
+                "values"
+              ],
+              "additionalProperties": false,
+              "description": "Only objects whose attribute has one of these values count (1.32). Left out, all do"
             }
           },
           "required": [
