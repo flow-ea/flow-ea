@@ -1,3 +1,4 @@
+import { withUnit } from '../units';
 import { relationshipTypeOf, type Metamodel } from '@flow-ea/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Background, BackgroundVariant, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react';
@@ -142,7 +143,7 @@ function Explorer({ metamodel }: { metamodel: Metamodel }) {
           <p className="muted">{currentType?.name}</p>
           {currentType?.attributes.filter((a) => current.attributes[a.key] !== undefined && a.type !== 'reference' && a.type !== 'user').slice(0, 6).map((a) => {
             const v = current.attributes[a.key];
-            return <p key={a.key}><strong>{a.name}:</strong> {Array.isArray(v) ? v.join(', ') : String(v)}</p>;
+            return <p key={a.key}><strong>{a.name}:</strong> {Array.isArray(v) ? v.join(', ') : withUnit(String(v), a.unit)}</p>;
           })}
           <div className="row">
             <button className="primary" onClick={() => void expand(current.id)} disabled={expanded.has(current.id)}>{tr('Expand neighbours')}</button>

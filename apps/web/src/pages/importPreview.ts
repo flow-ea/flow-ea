@@ -13,7 +13,7 @@ export interface PreviewMarks {
 export type Mark = 'new' | 'changed' | null;
 
 const TYPE_FIELDS = ['name', 'pluralName', 'description', 'icon', 'colour', 'shape', 'parentTypeId', 'hotkey', 'connector', 'carriesChange', 'rootExcludes'] as const;
-const ATTRIBUTE_FIELDS = ['name', 'type', 'required', 'unique', 'defaultValue', 'options', 'targetObjectTypeId'] as const;
+const ATTRIBUTE_FIELDS = ['name', 'type', 'required', 'unique', 'defaultValue', 'options', 'targetObjectTypeId', 'unit', 'calculation'] as const;
 const STATUS_FIELDS = ['name', 'colour'] as const;
 const RELATIONSHIP_FIELDS = ['name', 'inverseName', 'description', 'sourceTypeId', 'targetTypeId', 'direction', 'cardinality', 'lineStyle', 'containment', 'dataModel', 'bundle'] as const;
 const DIAGRAM_FIELDS = ['name', 'description', 'renderer', 'defaultLayout', 'showLegend', 'objectTypeIds'] as const;

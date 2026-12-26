@@ -262,7 +262,7 @@ export function withCallout(all: DiagramSettings['callouts'], id: string, c: Cal
  * text. Long text and web addresses can, since a callout wraps.
  */
 export function calloutAttributeChoices<A extends { key: string; type: string }>(attributes: readonly A[]): A[] {
-  return attributes.filter((a) => a.type !== 'user' && a.type !== 'reference');
+  return attributes.filter((a) => a.type !== 'user' && a.type !== 'reference' && a.type !== 'calculated');
 }
 
 /**
@@ -271,7 +271,7 @@ export function calloutAttributeChoices<A extends { key: string; type: string }>
  * and people and references are ids rather than text.
  */
 export function cardAttributeChoices<A extends { key: string; type: string }>(attributes: readonly A[]): A[] {
-  return attributes.filter((a) => a.type !== 'long_text' && a.type !== 'url' && a.type !== 'user' && a.type !== 'reference');
+  return attributes.filter((a) => a.type !== 'long_text' && a.type !== 'url' && a.type !== 'user' && a.type !== 'reference' && a.type !== 'calculated');
 }
 
 /**

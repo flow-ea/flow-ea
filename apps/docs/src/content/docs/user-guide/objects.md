@@ -20,6 +20,7 @@ Select an object's name to open its page. It shows:
 ![An application's page, with its attributes and its relationships](../../../assets/screenshots/object-page.png)
 
 - Its details, with **Save changes**
+- **Calculated**, if its type has [calculated values](#calculated-values)
 - Its relationships, with **Add a relationship**
 - **Rolled up from children**: relationships of the objects inside it, marked **Derived**
 - **Impact analysis**
@@ -27,6 +28,22 @@ Select an object's name to open its page. It shows:
 - **History**: who changed what, and when
 
 **Duplicate** makes a copy with a new unique name. **Explore from here** opens it in the map.
+
+### Calculated values
+
+An Administrator can give a type [calculated attributes](/docs/user-guide/metamodel/#calculated-attributes), such as the total value of the benefits a project delivers. Objects of that type have a **Calculated** panel with each result and how it is worked out. Results come from the model as it is now in this workspace, and nobody can type over them.
+
+![A project's calculated values, with the benefits behind its total](../../../assets/screenshots/calculated.png)
+
+If some of the related objects have no value, the result says so, such as "1 of 3 Benefits have no value", and leaves them out. When none of them has a value, there is no result. With nothing related at all, a count or sum is 0.
+
+Choose **What is behind it** to list the objects a result comes from:
+
+- Those with no value come first. Open one to fill its value in.
+- **Also counted by** names other objects whose own result includes the same one. Each shows its full value, so adding their results together would count it more than once.
+- The filter panel narrows the list, and not the result.
+
+An object related twice by the same relationship type counts once, and archived objects do not count.
 
 ## Delete an object
 

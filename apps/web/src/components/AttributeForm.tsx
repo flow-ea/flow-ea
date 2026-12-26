@@ -1,4 +1,4 @@
-import type { AttributeDef, FieldError } from '@flow-ea/shared';
+import { storedAttributes, type AttributeDef, type FieldError } from '@flow-ea/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
 import { useSession, type Member, type ModelObject } from '../session';
@@ -99,7 +99,7 @@ function Input({ def, value, onChange }: { def: AttributeDef; value: unknown; on
   }
 }
 
-/** The form generated from a type's attributes (1.2, 2.1). */
+/** The form generated from a type's attributes (1.2, 2.1), without those that are calculated (1.28), and with any unit (1.27). */
 export { Input as AttributeInput };
 
 export function AttributeForm({ defs, values, onChange, errors, disabled }: {
@@ -111,8 +111,8 @@ export function AttributeForm({ defs, values, onChange, errors, disabled }: {
 }) {
   return (
     <fieldset className="attributes" disabled={disabled}>
-      {defs.map((def) => (
-        <Field key={def.id} label={`${def.name}${def.required ? ' (required)' : ''}`} error={errors.find((e) => e.field === def.key)?.message}>
+      {storedAttributes(defs).map((def) => (
+        <Field key={def.id} label={`${def.name}${def.unit ? ` (${def.unit})` : ''}${def.required ? ' (required)' : ''}`} error={errors.find((e) => e.field === def.key)?.message}>
           <Input def={def} value={values[def.key]} onChange={(v) => onChange({ ...values, [def.key]: v })} />
         </Field>
       ))}

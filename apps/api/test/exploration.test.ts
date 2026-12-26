@@ -1137,7 +1137,7 @@ describe('diagrams: show related, drill-down and other views', () => {
     const d = ok(await s.architect.post(`${s.W}/diagrams`, { name: 'M', diagramTypeId: s.matrix, matrix: { ...axes, relationshipTypeIds: [s.realises], cellAttributeId: level } }), 201);
     const read = async () => ok(await s.viewer.get(`${s.W}/diagrams/${d.id}/matrix`));
     const m = await read();
-    expect(m.cellAttribute).toEqual({ id: level, key: 'level', name: 'Level', type: 'single_select', options: ['Low', 'High'] });
+    expect(m.cellAttribute).toEqual({ id: level, key: 'level', name: 'Level', type: 'single_select', options: ['Low', 'High'], unit: null });
     expect(m.cells).toEqual([
       { relationshipId: valued, relationshipTypeId: s.realises, rowId: a.id, columnId: c.id, from: 'row', value: 'High' },
       { relationshipId: bare, relationshipTypeId: s.realises, rowId: b.id, columnId: c.id, from: 'row' },

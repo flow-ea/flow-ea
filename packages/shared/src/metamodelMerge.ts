@@ -1,3 +1,4 @@
+import { sameCalculation } from './calculations.js';
 import type { MetamodelDocument } from './document.js';
 
 /**
@@ -64,6 +65,8 @@ export function attributeChanges(current: Omit<DocAttribute, 'name' | 'key'>, in
   if (json(current.defaultValue) !== json(incoming.defaultValue)) f.push('defaultValue');
   if (incoming.options.some((o) => !current.options.includes(o))) f.push('options');
   if (!sameName(current.targetType, incoming.targetType)) f.push('targetType');
+  if ((current.unit ?? null) !== (incoming.unit ?? null)) f.push('unit');
+  if (!sameCalculation(current.calculation, incoming.calculation)) f.push('calculation');
   return f;
 }
 
@@ -122,12 +125,16 @@ export function planMerge(current: Doc & { root: DocRoot }, incoming: Doc): Merg
   let unchanged = 0;
   const rootName = (n: string) => (incoming.root && sameName(n, incoming.root.name) ? current.root.name : n);
 
+  // A calculation names relationship types by their ends, so the root goes under the organisation's name for it.
+  const settled = (a: DocAttribute): DocAttribute => (a.calculation
+    ? { ...a, calculation: { ...a.calculation, path: a.calculation.path.map((s) => ({ ...s, source: rootName(s.source), target: rootName(s.target) })) } } : a);
+
   const children = (owner: string, cur: { attributes: DocAttribute[]; statuses?: DocStatus[] }, inc: { attributes: DocAttribute[]; statuses?: DocStatus[] }) => {
     for (const a of inc.attributes) {
       const found = cur.attributes.find((x) => sameName(x.name, a.name));
       if (!found) changes.push({ kind: 'attribute', action: 'add', name: a.name, owner, fields: [] });
       else {
-        const fields = attributeChanges(found, a);
+        const fields = attributeChanges(found, settled(a));
         if (fields.length) changes.push({ kind: 'attribute', action: 'update', name: found.name, owner, fields });
         else unchanged++;
       }

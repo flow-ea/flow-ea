@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { calculationDocument, calculationFromDocument, calculationIssues, type CalculationModel } from './calculations.js';
+import { lineageOf, type TypeNode } from './hierarchy.js';
 import {
   attributeDefinitionIssues, attributeDocumentFields,
   CARDINALITIES, DIRECTIONS, LAYOUTS, LINE_STYLES, RENDERERS, SHAPES,
@@ -13,6 +15,7 @@ export const metamodelDocumentAttribute = z.object({
   ...attributeDocumentFields,
   key: z.string().regex(/^[a-z0-9_]+$/).optional().describe('The key its values are stored under. Made from the name when left out'),
   targetType: name.optional().describe('For a reference attribute, the object type it refers to'),
+  calculation: calculationDocument.optional().describe('For a calculated attribute, what it works out (1.28)'),
 }).strict().describe('An attribute. Select attributes need options; unique ones cannot have a default');
 
 /** A status a type's objects can have. Exported for the JSON Schema in docs. */
@@ -100,8 +103,17 @@ export const metamodelDocument = z.object({
   for (const d of dupes(doc.relationshipTypes.map(relationshipRefKey))) issue(['relationshipTypes'], `Relationship type ${d} appears more than once`);
   for (const d of dupes(doc.diagramTypes.map((t) => t.name))) issue(['diagramTypes'], `Diagram type "${d}" appears more than once`);
 
-  const checkAttributes = (attrs: z.infer<typeof attribute>[], path: (string | number)[]) => {
+  const checkAttributes = (attrs: z.infer<typeof attribute>[], path: (string | number)[], owner?: string) => {
     attrs.forEach((a, i) => {
+      if (a.type === 'calculated') {
+        if (owner === undefined) issue([...path, 'attributes', i, 'type'], `${a.name}: only object types have calculated attributes`);
+        else if (a.calculation) {
+          const model = calculationModel(doc);
+          const found = calculationFromDocument(model, a.calculation);
+          const problem = 'problem' in found ? found.problem : calculationIssues(model, owner, found.calculation)[0]?.message;
+          if (problem) issue([...path, 'attributes', i, 'calculation'], `${a.name}: ${problem}`);
+        }
+      }
       for (const p of attributeDefinitionIssues(a)) issue([...path, 'attributes', i, p.field], `${a.name}: ${p.message}`);
       if (a.type === 'reference') {
         if (!a.targetType) issue([...path, 'attributes', i, 'targetType'], `${a.name}: choose the object type this attribute refers to`);
@@ -110,7 +122,7 @@ export const metamodelDocument = z.object({
     });
   };
   doc.objectTypes.forEach((t, i) => {
-    checkAttributes(t.attributes, ['objectTypes', i]);
+    checkAttributes(t.attributes, ['objectTypes', i], t.name);
     if (t.parent && !types.has(t.parent)) issue(['objectTypes', i, 'parent'], `${t.name}: unknown parent type "${t.parent}"`);
     const parents = new Map(doc.objectTypes.map((x) => [x.name, x.parent]));
     const seen = new Set([t.name]);
@@ -138,7 +150,7 @@ export const metamodelDocument = z.object({
   if (doc.root) {
     const root = doc.root;
     if (types.has(root.name)) issue(['root', 'name'], `The root type and an object type are both called "${root.name}"`);
-    checkAttributes(root.attributes, ['root']);
+    checkAttributes(root.attributes, ['root'], root.name);
     for (const d of dupes(root.attributes.map((a) => a.name.toLowerCase()))) issue(['root', 'attributes'], `Root attribute "${d}" appears more than once`);
     const rootRelationships = doc.relationshipTypes.filter((r) => r.source === root.name || r.target === root.name);
     doc.objectTypes.forEach((t, i) => {
@@ -160,6 +172,44 @@ export const metamodelDocument = z.object({
   });
 });
 export type MetamodelDocument = z.infer<typeof metamodelDocument>;
+
+type DocumentAttribute = z.infer<typeof metamodelDocumentAttribute>;
+interface CalculationSource {
+  root?: { name: string; attributes: DocumentAttribute[]; statuses: { name: string }[] } | undefined;
+  objectTypes: { name: string; parent?: string | undefined; attributes: DocumentAttribute[]; statuses: { name: string }[]; excludes?: { attributes: string[]; relationshipTypes: string[] } | undefined }[];
+  relationshipTypes: { name: string; source: string; target: string }[];
+}
+
+/** A file as a metamodel whose ids are its names, so that calculations in it meet the same rules as in the app (1.28). */
+function calculationModel(doc: CalculationSource): CalculationModel {
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const attributeId = (owner: string, name: string) => JSON.stringify([owner, name.toLowerCase()]);
+  const root = doc.root;
+  const nodes: TypeNode[] = doc.objectTypes.map((t) => ({
+    id: t.name, parentTypeId: t.parent ?? null, rootTypeId: root?.name ?? null,
+    rootExcludes: root ? [
+      ...(t.excludes?.attributes ?? []).map((a) => attributeId(root.name, a)),
+      ...doc.relationshipTypes.filter((r) => (r.source === root.name || r.target === root.name) && t.excludes?.relationshipTypes.some((x) => same(x, r.name))).map(relationshipRefKey),
+    ] : [],
+  }));
+  const ownAttributes = (id: string) => (id === root?.name ? root.attributes : doc.objectTypes.find((t) => t.name === id)?.attributes ?? [])
+    .map((a) => ({ id: attributeId(id, a.name), name: a.name, type: a.type }));
+  const ownStatuses = (id: string) => (id === root?.name ? root.statuses : doc.objectTypes.find((t) => t.name === id)?.statuses ?? [])
+    .map((s) => ({ id: JSON.stringify([id, s.name.toLowerCase()]), name: s.name }));
+  return {
+    ...(root ? { root: { id: root.name, name: root.name, parentTypeId: null, attributes: ownAttributes(root.name), statuses: ownStatuses(root.name) } } : {}),
+    objectTypes: nodes.map((n) => {
+      const lineage = lineageOf(nodes, n.id);
+      const off = new Set(lineage.flatMap((id) => nodes.find((x) => x.id === id)?.rootExcludes ?? []));
+      return {
+        ...n, name: n.id,
+        attributes: lineage.flatMap(ownAttributes).filter((a) => !off.has(a.id)),
+        statuses: ownStatuses(lineage.find((id) => ownStatuses(id).length > 0) ?? n.id),
+      };
+    }),
+    relationshipTypes: doc.relationshipTypes.map((r) => ({ id: relationshipRefKey(r), name: r.name, sourceTypeId: r.source, targetTypeId: r.target })),
+  };
+}
 
 type DocumentShape = { objectTypes: { name: string; parent?: string | undefined }[]; relationshipTypes: { name: string; source: string; target: string }[] };
 

@@ -1,4 +1,4 @@
-import { canContain, familyOf, type AttributeFilter, type Metamodel, type ObjectFilter, type ObjectType, type RecentObjectExtras } from '@flow-ea/shared';
+import { canContain, familyOf, storedAttributes, type AttributeFilter, type Metamodel, type ObjectFilter, type ObjectType, type RecentObjectExtras } from '@flow-ea/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -95,7 +95,7 @@ function FindTab({ metamodel, diagramId, types, placedCount, picked, set }: {
   const type = types.find((t) => t.id === typeId);
   const family = typeId ? familyOf(metamodel.objectTypes, typeId) : [];
   const hasTree = family.some((id) => family.some((p) => canContain(metamodel, p, id)));
-  const filterable = type?.attributes ?? [...new Map(types.flatMap((t) => t.attributes).map((d) => [d.key, d])).values()];
+  const filterable = storedAttributes(type?.attributes ?? [...new Map(types.flatMap((t) => t.attributes).map((d) => [d.key, d])).values()]);
   const typeOf = (id: string) => metamodel.objectTypes.find((t) => t.id === id);
   const filter: ObjectFilter = useMemo(() => ({
     ...(typeId ? { objectTypeId: typeId } : {}),

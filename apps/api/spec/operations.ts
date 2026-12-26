@@ -1,5 +1,5 @@
 import {
-  ACCESS, aiModelsInput, aiSettingsInput, announcementInput, attributeInput, attributeUpdate, authorityInput, bulkObjectUpdate, bulkRelationshipUpdate, catalogueTypeFilter, connectFinish, connectStart,
+  ACCESS, aiModelsInput, aiSettingsInput, announcementInput, attributeInput, attributeUpdate, authorityInput, bulkObjectUpdate, bulkRelationshipUpdate, calculationBreakdownQuery, catalogueTypeFilter, connectFinish, connectStart,
   diagramCreate, diagramOpBatch, diagramQuery, diagramSettings, diagramTypeInput, diagramUpdate, editingMarkInput, findingAccept, findingCountsQuery, findingQuery, findingReject,
   governanceFindingQuery, governanceRunCreate, governanceTaskInput, importRun, initiativeItemsInput, leanixSettingsInput, liveMarkInput, locatorsInput, matrixCellQuery, matrixRead, myPreferences, objectQuery, objectTypeInput,
   reachQuery, recentObjectsQuery, relationshipQuery, relationshipTypeCreate, relationshipTypeInput, reviewInput, reviewSettingsInput, rootItemInput, runCreate, savedViewInput, shareLinkCreate,
@@ -121,15 +121,15 @@ op('PUT', `${M}/object-types/:id/root-items/:itemId`, 'setRootItemInherited', 'm
 op('POST', `${M}/relationship-types`, 'createRelationshipType', 'metamodelWrite', 'Create a relationship type', s.RelationshipTypeCreated, { status: created, body: relationshipTypeCreate });
 op('PATCH', `${M}/relationship-types/:id`, 'updateRelationshipType', 'metamodelWrite', 'Change a relationship type', s.RelationshipTypeRow,
   { body: relationshipTypeInput.partial(), description: 'The answer names its fields differently from the metamodel (`inverse_name`, not `inverseName`).' });
-op('DELETE', `${M}/relationship-types/:id`, 'deleteRelationshipType', 'metamodelWrite', 'Delete a relationship type', null, { description: 'Refused while any relationship uses it.' });
+op('DELETE', `${M}/relationship-types/:id`, 'deleteRelationshipType', 'metamodelWrite', 'Delete a relationship type', null, { description: 'Refused while any relationship or calculated attribute uses it.' });
 op('POST', `${M}/relationship-types/:id/attributes`, 'createRelationshipTypeAttribute', 'metamodelWrite', 'Add an attribute to a relationship type', s.Attribute, {
   status: created, body: attributeInput.innerType().extend({ merge: z.array(r.uuid).max(500).optional() }),
 });
 op('PATCH', `${M}/attributes/:id`, 'updateAttribute', 'metamodelWrite', 'Change an attribute', s.Attribute, { body: attributeUpdate });
-op('DELETE', `${M}/attributes/:id`, 'deleteAttribute', 'metamodelWrite', 'Delete an attribute', null, { description: 'Refused while any item holds a value for it.' });
+op('DELETE', `${M}/attributes/:id`, 'deleteAttribute', 'metamodelWrite', 'Delete an attribute', null, { description: 'Refused while any item holds a value for it, or a calculated attribute uses it.' });
 op('GET', `${M}/attributes/merge-candidates`, 'listMergeCandidates', 'metamodelRead', 'Find attributes that could move to the root type', s.MergeCandidates, { query: r.mergeCandidatesQuery });
 op('PATCH', `${M}/statuses/:id`, 'updateStatus', 'metamodelWrite', 'Change a status', s.Status, { body: statusInput.partial() });
-op('DELETE', `${M}/statuses/:id`, 'deleteStatus', 'metamodelWrite', 'Delete a status', null, { description: 'Refused while any object has it.' });
+op('DELETE', `${M}/statuses/:id`, 'deleteStatus', 'metamodelWrite', 'Delete a status', null, { description: 'Refused while any object has it, or a calculated attribute uses it.' });
 op('POST', `${M}/diagram-types`, 'createDiagramType', 'metamodelWrite', 'Create a diagram type', s.DiagramType, { status: created, body: diagramTypeInput });
 op('PATCH', `${M}/diagram-types/:id`, 'updateDiagramType', 'metamodelWrite', 'Change a diagram type', s.DiagramTypeRow,
   { body: diagramTypeInput.partial(), description: 'The answer names its fields differently from the metamodel (`default_layout`, not `defaultLayout`).' });
@@ -166,6 +166,10 @@ op('GET', `${W}/objects/:id/impact`, 'getObjectImpact', 'modelRead', 'See what d
 op('GET', `${W}/objects/:id/history`, 'getObjectHistory', 'modelRead', 'Get an object\'s history', s.History);
 op('POST', `${W}/objects/:id/duplicate`, 'duplicateObject', 'modelWrite', 'Duplicate an object', s.ObjectSaved, { status: created });
 op('GET', `${W}/objects/:id/dependencies`, 'getObjectDependencies', 'modelRead', 'Get an object\'s relationships, by type', s.Dependencies);
+op('GET', `${W}/objects/:id/calculations`, 'getObjectCalculations', 'modelRead', 'Get an object\'s calculated values', s.CalculatedValues,
+  { description: 'One for each `calculated` attribute of its type, worked out from the model as it is now. They are not stored, are not among the object\'s `attributes`, and emit no event when they change.' });
+op('POST', `${W}/objects/:id/calculations/:attributeId`, 'getCalculationBreakdown', 'modelRead', 'See what a calculated value was worked out from', s.CalculationBreakdown,
+  { body: calculationBreakdownQuery, errors: [422], description: 'The related objects behind one calculated attribute, those with no value first, and which other objects count each one too. The type filters narrow this list and not the value. It changes nothing.' });
 op('GET', `${W}/objects/:id/neighbours`, 'getObjectNeighbours', 'modelRead', 'Get the objects directly related to an object', s.Neighbours);
 op('POST', `${W}/objects/:id/reach`, 'getObjectReach', 'modelRead', 'Find what an object reaches, hop by hop', s.Reach, { body: reachQuery });
 op('GET', `${W}/objects/:id/ancestors`, 'getObjectAncestors', 'modelRead', 'Get the objects an object sits inside', z.array(s.NamedItem));

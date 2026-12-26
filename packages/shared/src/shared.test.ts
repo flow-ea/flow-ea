@@ -3,11 +3,11 @@ import { leanixMetamodelGaps, normaliseLeanixUrl } from './connectors.js';
 import { aroundBox, planMerge, boundarySize, centreWithin, diagramSettings, drawnBoundary, drawnParentId, hierarchicalRelationshipTypes, hierarchyPositions, hierarchyRootTypeIds, insideBox, subjectChildIds, walkHierarchy, type HierarchyChild } from './index.js';
 import { describe, expect, it } from 'vitest';
 import { model, MODEL_NAMES } from '../fixtures/models.js';
-import { attributeInput, carriesChange, coerceAttributeValue, connectorChoices, connectorIssues, connectorOf, connectorReachableTypeIds, relationshipTypeOf, connectableTypeIds, relationshipTypesBetweenAllowed, canContain, endFits, familyAtEnd, isKindOf, rootExclusionsOf, containerTypeIds, containmentChoices, containmentRelationship, dataModelEnds, dataModelSentences, subjectRelationshipChoices, csvCell, csvRow, familyOf, lineageOf, linksCell, metamodelDocument, objectLink, parseCsv, parseLinksCell, placeableTypeIds, relationshipTypeReach, rootOf, slugify, validateAttributes, type AttributeDef } from './index.js';
+import { attributeInput, calculationAttributes, calculationIssues, calculationStatuses, calculationSteps, storedAttributes, carriesChange, coerceAttributeValue, connectorChoices, connectorIssues, connectorOf, connectorReachableTypeIds, relationshipTypeOf, connectableTypeIds, relationshipTypesBetweenAllowed, canContain, endFits, familyAtEnd, isKindOf, rootExclusionsOf, containerTypeIds, containmentChoices, containmentRelationship, dataModelEnds, dataModelSentences, subjectRelationshipChoices, csvCell, csvRow, familyOf, lineageOf, linksCell, metamodelDocument, objectLink, parseCsv, parseLinksCell, placeableTypeIds, relationshipTypeReach, rootOf, slugify, validateAttributes, type AttributeDef } from './index.js';
 
 const def = (o: Partial<AttributeDef>): AttributeDef => ({
   id: 'x', key: 'k', name: 'Field', type: 'text', required: false, unique: false,
-  defaultValue: null, options: [], targetObjectTypeId: null, position: 0, ...o,
+  defaultValue: null, options: [], targetObjectTypeId: null, unit: null, calculation: null, position: 0, ...o,
 });
 
 describe('validateAttributes', () => {
@@ -684,5 +684,37 @@ describe('rolling up a matrix axis (3.42)', () => {
   });
   it('keeps objects that only a cycle holds', () => {
     expect(show(matrixForest(['m', 'n', 'z'], [e('m', 'n'), e('n', 'm')]), 5)).toEqual(['m-', '.n', 'z']);
+  });
+});
+
+describe('calculated attributes (1.28)', () => {
+  const type = (id: string, parentTypeId: string | null, attributes: AttributeDef[] = [], statuses: { id: string; name: string }[] = []) => ({ id, name: id, parentTypeId, attributes, statuses });
+  const amount = def({ id: 'value', name: 'Value', type: 'number', unit: '£' });
+  const m = {
+    objectTypes: [type('Initiative', null), type('Programme', 'Initiative'), type('Benefit', null, [amount, def({ id: 'due', type: 'date' }), def({ id: 'note' })], [{ id: 'live', name: 'Live' }])],
+    relationshipTypes: [
+      { id: 'delivers', name: 'delivers', sourceTypeId: 'Initiative', targetTypeId: 'Benefit' },
+      { id: 'follows', name: 'follows', sourceTypeId: 'Initiative', targetTypeId: 'Initiative' },
+    ],
+  };
+  const delivers = { relationshipTypeId: 'delivers', direction: 'outgoing' } as const;
+  it('1.28: offers a type and its subtypes only the ways a relationship can be followed from them', () => {
+    const ways = (id: string) => calculationSteps(m, id).map((s) => `${s.relationshipTypeId} ${s.direction}`);
+    expect(ways('Initiative')).toEqual(['delivers outgoing', 'follows outgoing', 'follows incoming', 'follows either']);
+    expect(ways('Programme')).toEqual(ways('Initiative'));
+    expect(ways('Benefit')).toEqual(['delivers incoming']);
+  });
+  it('1.28: offers only the attributes a function can use, and the statuses of what is reached', () => {
+    const ids = (fn: 'count' | 'sum' | 'highest') => calculationAttributes(m, delivers, fn).map((a) => a.id);
+    expect([ids('count'), ids('sum'), ids('highest')]).toEqual([[], ['value'], ['value', 'due']]);
+    expect(calculationStatuses(m, delivers)).toEqual([{ id: 'live', name: 'Live' }]);
+    expect(calculationIssues(m, 'Initiative', { path: [delivers], function: 'sum', attributeId: 'value', statusIds: ['live'] })).toEqual([]);
+    expect(calculationIssues(m, 'Initiative', { path: [delivers], function: 'sum', attributeId: 'due', statusIds: [] })).toHaveLength(1);
+  });
+  it('1.28: refuses a value for one, leaves it out of what is entered, and accepts a form that sends none', () => {
+    const total = def({ key: 'total', name: 'Total', type: 'calculated', calculation: { path: [delivers], function: 'sum', attributeId: 'value', statusIds: [] } });
+    expect(validateAttributes([total], { total: 5 }).errors).toHaveLength(1);
+    expect(validateAttributes([total], { total: null })).toMatchObject({ errors: [], values: {} });
+    expect(storedAttributes([amount, total])).toEqual([amount]);
   });
 });

@@ -1,6 +1,6 @@
 import {
-  attributeChanges, attributeDefinitionIssues, connectorIssues, connectorRelationshipsNamed, diagramTypeChanges, mergedOptions, mergeKey, objectTypeChanges, objectTypeOf, planMerge,
-  relationshipTypeChanges, rootChanges, sameName, statusChanges, type ConnectorSetting, DATA_MODEL_ATTRIBUTE_KEYS, DATA_MODEL_ATTRIBUTES, DATA_MODEL_ENDS, familyOf, lineageOf, rootExclusionsOf, slugify, type TypeNode, type AttributeDef, type AttributeType, type Metamodel,
+  attributeChanges, attributeDefinitionIssues, calculationFromDocument, calculationIssues, calculationToDocument, connectorIssues, connectorRelationshipsNamed, diagramTypeChanges, mergedOptions, mergeKey, objectTypeChanges, objectTypeOf, planMerge,
+  relationshipTypeChanges, rootChanges, sameCalculation, sameName, statusChanges, type ConnectorSetting, DATA_MODEL_ATTRIBUTE_KEYS, DATA_MODEL_ATTRIBUTES, DATA_MODEL_ENDS, familyOf, lineageOf, rootExclusionsOf, slugify, storedAttributes, type TypeNode, type AttributeDef, type AttributeType, type Calculation, type Metamodel,
   type MetamodelDocument, type ObjectType, type DiagramType, type RelationshipType, type Status,
 } from '@flow-ea/shared';
 import { recordChange, recordChanges } from '../changes.js';
@@ -13,7 +13,7 @@ import { loadTypeNodes, rootTypeId, typeNodesFrom } from './typeNodes.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const toAttribute = (r: any): AttributeDef => ({
   id: r.id, key: r.key, name: r.name, type: r.type, required: r.required, unique: r.is_unique,
-  defaultValue: r.default_value, options: r.options, targetObjectTypeId: r.target_object_type_id, position: r.position,
+  defaultValue: r.default_value, options: r.options, targetObjectTypeId: r.target_object_type_id, unit: r.unit, calculation: r.calculation, position: r.position,
 });
 const toStatus = (r: any): Status => ({ id: r.id, name: r.name, colour: r.colour, position: r.position });
 
@@ -177,6 +177,42 @@ async function recheckConnectors(tx: Tx, relationshipTypeId: string) {
   }
 }
 
+/**
+ * Every calculation must keep fitting the metamodel (1.28), so a change that could break one is followed by
+ * this, which refuses the change and names the calculation.
+ */
+async function recheckCalculations(tx: Tx) {
+  const { rows } = await tx.query("SELECT 1 FROM app.attributes WHERE type = 'calculated' LIMIT 1");
+  if (rows.length === 0) return;
+  const m = await loadMetamodel(tx);
+  for (const t of [m.root, ...m.objectTypes]) {
+    for (const a of t.attributes) {
+      // An inherited one is checked where it is defined.
+      if (!a.calculation || a.inheritedFrom) continue;
+      const issue = calculationIssues(m, t.id, a.calculation)[0];
+      if (issue) throw conflict(`${t.name}'s ${a.name} is calculated through this, so the change cannot be made until that calculation is changed: ${issue.message}`);
+    }
+  }
+}
+
+/** Refuses deleting a relationship type, attribute or status that a calculation uses, naming the calculation (1.28). */
+async function refuseIfCalculatedFrom(tx: Tx, id: string, name: string) {
+  const { rows: [use] } = await tx.query(
+    `SELECT a.name, t.name AS type_name FROM app.attributes a JOIN app.object_types t ON t.id = a.object_type_id
+     WHERE a.id <> $1::uuid AND (a.calculation->>'attributeId' = $1::text OR a.calculation->'statusIds' ? $1::text OR a.calculation->'path' @> jsonb_build_array(jsonb_build_object('relationshipTypeId', $1::text)))
+     ORDER BY lower(t.name), lower(a.name) LIMIT 1`,
+    [id],
+  );
+  if (use) throw conflict(`${use.type_name}'s ${use.name} is calculated from ${name}, so it cannot be deleted until that calculation is changed`);
+}
+
+/** Refuses a calculation that the metamodel does not allow on this type (1.28). */
+async function checkCalculation(tx: Tx, owner: Owner, calculation: Calculation) {
+  if (owner.kind !== 'object_type') throw invalid('Only object types have calculated attributes', [{ field: 'type', message: 'Not available on a relationship type' }]);
+  const issues = calculationIssues(await loadMetamodel(tx), owner.id, calculation);
+  if (issues.length) throw invalid(issues[0]!.message, issues);
+}
+
 export async function updateObjectType(tx: Tx, ctx: Ctx, id: string, i: Partial<{
   name: string; pluralName: string; description: string; icon: string; colour: string; shape: string; parentTypeId: string | null; hotkey: string | null;
   connector: ConnectorSetting | null; carriesChange: boolean;
@@ -224,6 +260,7 @@ export async function updateObjectType(tx: Tx, ctx: Ctx, id: string, i: Partial<
       const issues = connectorIssues(m, t.id, t.connector);
       if (issues.length) throw conflict(`The parent type cannot change, because ${issues[0]}`);
     }
+    await recheckCalculations(tx);
   }
   if (i.connector !== undefined) return setConnector(tx, ctx, id, i.connector);
   return { ...rows[0], connector: toConnector(rows[0]) };
@@ -253,6 +290,7 @@ export async function deleteObjectType(tx: Tx, ctx: Ctx, id: string) {
   await refuseIfArchived(tx, 'objects', 'object_type_id', id, b.name);
   await tx.query('DELETE FROM app.attributes WHERE target_object_type_id = $1', [id]);
   await tx.query('DELETE FROM app.object_types WHERE id = $1', [id]);
+  await recheckCalculations(tx);
   await recordChange(tx, ctx, { kind: 'object_type', id, action: 'deleted', before: b });
 }
 
@@ -327,6 +365,7 @@ export async function updateRelationshipType(tx: Tx, ctx: Ctx, id: string, i: Pa
     if (rows[0].source_type_id !== root && rows[0].target_type_id !== root) await tx.query('DELETE FROM app.root_exclusions WHERE relationship_type_id = $1', [id]);
   }
   await recheckConnectors(tx, id);
+  await recheckCalculations(tx);
   // Turning the ends off keeps the attributes and their values, so turning them back on restores the drawing.
   if (rows[0].data_model) await ensureDataModelAttributes(tx, ctx, id);
   return rows[0];
@@ -338,6 +377,7 @@ export async function deleteRelationshipType(tx: Tx, ctx: Ctx, id: string) {
   if (count > 0) throw conflict(`${b.name} is in use by ${count} relationship(s), so it cannot be deleted yet`);
   const { rows: [uses] } = await tx.query('SELECT name FROM app.object_types WHERE connector_provider_type_id = $1 OR connector_consumer_type_id = $1 LIMIT 1', [id]);
   if (uses) throw conflict(`${uses.name} draws as a connector through ${b.name}, so it cannot be deleted yet`);
+  await refuseIfCalculatedFrom(tx, id, b.name);
   await refuseIfArchived(tx, 'relationships', 'relationship_type_id', id, b.name);
   await tx.query('DELETE FROM app.relationship_types WHERE id = $1', [id]);
   await recordChange(tx, ctx, { kind: 'relationship_type', id, action: 'deleted', before: b });
@@ -361,7 +401,7 @@ async function countEntities(tx: Tx, o: Owner, where = 'true', params: unknown[]
 
 export async function createAttribute(tx: Tx, ctx: Ctx, owner: Owner, i: {
   name: string; type: AttributeType; required: boolean; unique: boolean; defaultValue?: unknown; options: string[];
-  targetObjectTypeId?: string | null; key?: string;
+  targetObjectTypeId?: string | null; key?: string; unit?: string | null | undefined; calculation?: Calculation | null | undefined;
   /** Same-named attributes of other types that a root attribute takes over, keeping their values (1.25). */
   merge?: string[] | undefined;
 }) {
@@ -376,6 +416,8 @@ export async function createAttribute(tx: Tx, ctx: Ctx, owner: Owner, i: {
     await ensureExists(tx, 'object_types', [i.targetObjectTypeId], 'The referenced object type');
     await refuseRoot(tx, [i.targetObjectTypeId], 'no object has as its type, so nothing could be referred to', 'targetObjectTypeId');
   }
+
+  if (i.calculation) await checkCalculation(tx, owner, i.calculation);
 
   const { rows: existing } = await tx.query(
     `SELECT key, position FROM app.attributes WHERE ${ownerColumn(owner)} = $1`, [owner.id],
@@ -395,15 +437,15 @@ export async function createAttribute(tx: Tx, ctx: Ctx, owner: Owner, i: {
   const position = existing.reduce((m, e) => Math.max(m, e.position + 1), 0);
 
   const { rows } = await tx.query(
-    `INSERT INTO app.attributes (org_id, ${ownerColumn(owner)}, key, name, type, required, is_unique, default_value, options, target_object_type_id, position)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+    `INSERT INTO app.attributes (org_id, ${ownerColumn(owner)}, key, name, type, required, is_unique, default_value, options, target_object_type_id, position, unit, calculation)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
     [ctx.orgId, owner.id, key, i.name, i.type, i.required, i.unique,
       i.defaultValue === undefined || i.defaultValue === null ? null : JSON.stringify(i.defaultValue),
-      JSON.stringify(i.options), i.targetObjectTypeId ?? null, position],
+      JSON.stringify(i.options), i.targetObjectTypeId ?? null, position, i.unit ?? null, i.calculation ? JSON.stringify(i.calculation) : null],
   );
   const state = toAttribute(rows[0]);
   await recordChange(tx, ctx, { kind: 'attribute', id: state.id, action: 'created', after: { ...state, owner } });
-  if (absorbed) await absorbed.moveValues(state.key);
+  if (absorbed) await absorbed.moveTo(state);
   return state;
 }
 
@@ -418,6 +460,7 @@ async function loadAttribute(tx: Tx, id: string) {
 
 export async function updateAttribute(tx: Tx, ctx: Ctx, id: string, i: {
   name?: string; required?: boolean; unique?: boolean; type?: AttributeType; defaultValue?: unknown; options?: string[];
+  unit?: string | null; calculation?: Calculation;
 }) {
   const { row: b, owner, ownerRow } = await loadAttribute(tx, id);
   if (i.type && i.type !== b.type) refuseIfDataModelEnd(owner, ownerRow, b.key, 'retyped');
@@ -429,9 +472,16 @@ export async function updateAttribute(tx: Tx, ctx: Ctx, id: string, i: {
     unique: i.unique ?? b.is_unique,
     defaultValue: i.defaultValue === undefined ? b.default_value : i.defaultValue,
     options: i.options ?? (b.options as string[]),
+    // A unit goes with the numbers it describes, so giving the attribute another type drops it.
+    unit: (i.type ?? b.type) !== 'number' && i.unit === undefined ? null : i.unit === undefined ? b.unit as string | null : i.unit,
+    calculation: i.calculation ?? (b.calculation as Calculation | null),
   };
+  if (next.type !== b.type && (next.type === 'calculated' || b.type === 'calculated')) {
+    throw conflict(`${b.name} cannot ${b.type === 'calculated' ? 'stop being calculated' : 'become calculated'}. Add another attribute instead`, [{ field: 'type', message: 'Add another attribute instead' }]);
+  }
   const issues = attributeDefinitionIssues(next);
   if (issues.length) throw invalid(issues[0]!.message, issues);
+  if (i.calculation) await checkCalculation(tx, owner, i.calculation);
 
   if (next.type !== b.type && inUse > 0) {
     throw conflict(`${b.name} holds values on ${inUse} item(s), so its type cannot change yet`);
@@ -456,13 +506,14 @@ export async function updateAttribute(tx: Tx, ctx: Ctx, id: string, i: {
     if (used > 0) throw conflict(`${used} item(s) use the option(s) ${removed.join(', ')}, so they cannot be removed yet`);
   }
   const { rows } = await tx.query(
-    `UPDATE app.attributes SET name = $2, type = $3, required = $4, is_unique = $5, default_value = $6, options = $7 WHERE id = $1 RETURNING *`,
+    `UPDATE app.attributes SET name = $2, type = $3, required = $4, is_unique = $5, default_value = $6, options = $7, unit = $8, calculation = $9 WHERE id = $1 RETURNING *`,
     [id, next.name, next.type, next.required, next.unique,
       next.defaultValue === undefined || next.defaultValue === null ? null : JSON.stringify(next.defaultValue),
-      JSON.stringify(next.options)],
+      JSON.stringify(next.options), next.unit, next.calculation ? JSON.stringify(next.calculation) : null],
   );
   const state = toAttribute(rows[0]);
   await recordChange(tx, ctx, { kind: 'attribute', id, action: 'updated', before: toAttribute(b), after: state });
+  if (next.type !== b.type) await recheckCalculations(tx);
   return state;
 }
 
@@ -471,6 +522,7 @@ export async function deleteAttribute(tx: Tx, ctx: Ctx, id: string) {
   refuseIfDataModelEnd(owner, ownerRow, b.key, 'deleted');
   const inUse = await countEntities(tx, owner, 'attributes ? ($2::text)', [b.key]);
   if (inUse > 0) throw conflict(`${b.name} holds values on ${inUse} item(s), so it cannot be deleted yet`);
+  await refuseIfCalculatedFrom(tx, id, b.name);
   await tx.query('DELETE FROM app.attributes WHERE id = $1', [id]);
   await recordChange(tx, ctx, { kind: 'attribute', id, action: 'deleted', before: toAttribute(b) });
 }
@@ -552,6 +604,7 @@ export async function setRootItemInherited(tx: Tx, ctx: Ctx, typeId: string, ite
     await tx.query(`DELETE FROM app.root_exclusions WHERE object_type_id = ANY($1::uuid[]) AND ${column} = $2`, [familyOf(nodes, typeId), itemId]);
     await tx.query(`INSERT INTO app.root_exclusions (org_id, object_type_id, ${column}) VALUES ($1, $2, $3)`, [ctx.orgId, typeId, itemId]);
   }
+  await recheckCalculations(tx);
   await recordChange(tx, ctx, {
     kind: 'object_type', id: typeId, action: 'updated',
     before: { rootItem: { id: itemId, name: item.row.name, inherited: !inherited } }, after: { rootItem: { id: itemId, name: item.row.name, inherited } },
@@ -562,7 +615,7 @@ export async function setRootItemInherited(tx: Tx, ctx: Ctx, typeId: string, ite
 /** Same-named attributes on other types that a new root attribute could take over (1.25). */
 export async function mergeCandidates(tx: Tx, name: string) {
   const { rows } = await tx.query(
-    `SELECT a.id, a.key, a.name, a.type, a.options, a.target_object_type_id, a.is_unique, t.id AS type_id, t.name AS type_name
+    `SELECT a.id, a.key, a.name, a.type, a.options, a.target_object_type_id, a.is_unique, a.unit, t.id AS type_id, t.name AS type_name
      FROM app.attributes a JOIN app.object_types t ON t.id = a.object_type_id
      WHERE NOT t.is_root AND lower(a.name) = lower($1) ORDER BY lower(t.name)`,
     [name.trim()],
@@ -572,7 +625,7 @@ export async function mergeCandidates(tx: Tx, name: string) {
   for (const r of rows) {
     const { rows: [{ count }] } = await withArchived(tx, () => tx.query(
       'SELECT count(*)::int AS count FROM app.objects WHERE object_type_id = ANY($1::uuid[]) AND attributes ? ($2::text)', [familyOf(nodes, r.type_id), r.key]));
-    out.push({ id: r.id, name: r.name, type: r.type as AttributeType, options: r.options as string[], targetObjectTypeId: r.target_object_type_id, unique: r.is_unique, objectTypeId: r.type_id, objectTypeName: r.type_name, values: count as number });
+    out.push({ id: r.id, name: r.name, type: r.type as AttributeType, options: r.options as string[], targetObjectTypeId: r.target_object_type_id, unique: r.is_unique, unit: r.unit as string | null, objectTypeId: r.type_id, objectTypeName: r.type_name, values: count as number });
   }
   return out;
 }
@@ -583,12 +636,15 @@ export async function mergeCandidates(tx: Tx, name: string) {
  * workspace, Live included, since the metamodel is the organisation's. Called before the new attribute
  * is inserted, so that the names it takes over no longer clash.
  */
-async function absorbAttributes(tx: Tx, ctx: Ctx, i: { name: string; type: AttributeType; unique: boolean; options: string[]; targetObjectTypeId?: string | null }, ids: string[]) {
+async function absorbAttributes(tx: Tx, ctx: Ctx, i: { name: string; type: AttributeType; unique: boolean; options: string[]; targetObjectTypeId?: string | null; unit?: string | null | undefined }, ids: string[]) {
   const candidates = await mergeCandidates(tx, i.name);
   const merging = candidates.filter((c) => ids.includes(c.id));
   if (merging.length !== new Set(ids).size) throw invalid(`Only attributes called ${i.name} on other types can be merged`, [{ field: 'merge', message: 'Choose attributes with the same name' }]);
   const wrongKind = merging.find((c) => c.type !== i.type || (i.type === 'reference' && c.targetObjectTypeId !== (i.targetObjectTypeId ?? null)));
   if (wrongKind) throw conflict(`${wrongKind.objectTypeName}'s ${wrongKind.name} is a different kind of attribute, so it cannot be merged. Rename or delete it first`, [{ field: 'merge', message: 'Different kind' }]);
+  if (i.type === 'calculated' && merging.length) throw conflict(`Calculated attributes cannot be merged. Rename or delete ${merging[0]!.objectTypeName}'s ${merging[0]!.name} first`, [{ field: 'merge', message: 'Calculated' }]);
+  const otherUnit = merging.find((c) => c.unit !== (i.unit ?? null));
+  if (otherUnit) throw conflict(`${otherUnit.objectTypeName}'s ${otherUnit.name} is counted in ${otherUnit.unit ?? 'no unit'}, not ${i.unit ?? 'no unit'}, so it cannot be merged. Give both the same unit first`, [{ field: 'unit', message: 'Different units' }]);
   if (i.unique) {
     const held = merging.find((c) => c.values > 0);
     if (held) throw conflict(`${held.objectTypeName}'s ${held.name} holds values, so the merged attribute cannot be unique yet. Merge it, then make it unique`, [{ field: 'unique', message: 'Values exist' }]);
@@ -603,8 +659,13 @@ async function absorbAttributes(tx: Tx, ctx: Ctx, i: { name: string; type: Attri
   }
   return {
     options,
-    /** Moves the values once the new attribute's key is known. */
-    moveValues: async (key: string) => {
+    /** Moves the values, and what calculations use, once the new attribute exists. */
+    moveTo: async ({ id, key }: { id: string; key: string }) => {
+      const { rows: using } = await tx.query("SELECT * FROM app.attributes WHERE calculation->>'attributeId' = ANY($1::text[])", [rows.map((r) => r.id)]);
+      for (const u of using) {
+        const { rows: [next] } = await tx.query("UPDATE app.attributes SET calculation = jsonb_set(calculation, '{attributeId}', to_jsonb($2::text)) WHERE id = $1 RETURNING *", [u.id, id]);
+        await recordChange(tx, ctx, { kind: 'attribute', id: u.id, action: 'updated', before: toAttribute(u), after: toAttribute(next) });
+      }
       for (const c of rows.filter((x) => x.key !== key)) {
         const updated = await withArchived(tx, () => withLiveWrites(tx, async () => (await tx.query(
           `UPDATE app.objects o SET attributes = (o.attributes - ($2::text)) || jsonb_build_object($3::text, o.attributes->($2::text)), version = o.version + 1, updated_at = now()
@@ -635,6 +696,8 @@ export async function createStatus(tx: Tx, ctx: Ctx, objectTypeId: string, i: { 
   );
   const state = toStatus(rows[0]);
   await recordChange(tx, ctx, { kind: 'status', id: state.id, action: 'created', after: { ...state, objectTypeId } });
+  // A subtype's first status replaces those it inherited, which a calculation may name.
+  await recheckCalculations(tx);
   return state;
 }
 
@@ -650,6 +713,7 @@ export async function deleteStatus(tx: Tx, ctx: Ctx, id: string) {
   const b = await lockRow(tx, 'statuses', id, 'Status');
   const { rows: [{ count }] } = await tx.query('SELECT count(*)::int AS count FROM app.objects WHERE status_id = $1', [id]);
   if (count > 0) throw conflict(`${count} object(s) have the status ${b.name}, so it cannot be deleted yet`);
+  await refuseIfCalculatedFrom(tx, id, `the status ${b.name}`);
   await refuseIfArchived(tx, 'objects', 'status_id', id, `the status ${b.name}`);
   await tx.query('DELETE FROM app.statuses WHERE id = $1', [id]);
   await recordChange(tx, ctx, { kind: 'status', id, action: 'deleted', before: toStatus(b) });
@@ -731,6 +795,8 @@ export function toDocument(m: Metamodel, options: { withRoot?: boolean } = {}): 
     ...(a.defaultValue === null ? {} : { defaultValue: a.defaultValue }),
     options: a.options,
     ...(a.targetObjectTypeId ? { targetType: typeName.get(a.targetObjectTypeId)! } : {}),
+    ...(a.unit ? { unit: a.unit } : {}),
+    ...(a.calculation ? { calculation: calculationToDocument(m, a.calculation) } : {}),
   });
   const root = m.root;
   const hasRoot = options.withRoot || root.attributes.length > 0 || root.statuses.length > 0 || root.name !== 'Object'
@@ -853,22 +919,23 @@ export async function applyDocument(tx: Tx, ctx: Ctx, doc: MetamodelDocument) {
     await mergeStatuses(found.id, found.statuses, t.statuses);
   }
 
-  const attributeInput = (a: DocAttribute) => ({ ...a, targetObjectTypeId: a.targetType ? idOf(a.targetType) : null });
+  const attributeInput = (a: DocAttribute) => ({ ...a, targetObjectTypeId: a.targetType ? idOf(a.targetType) : null, calculation: null });
   const mergeAttributes = async (owner: Owner, ownerName: string, incoming: DocAttribute[]) => {
     const { rows } = await tx.query(`SELECT * FROM app.attributes WHERE ${ownerColumn(owner)} = $1`, [owner.id]);
-    for (const a of incoming) {
+    // Calculated ones name relationship types and other types' attributes, so they come once those exist.
+    for (const a of storedAttributes(incoming)) {
       // Creating a type with data model ends gave it these already.
       const row = rows.find((r) => sameName(r.name, a.name) || (owner.kind === 'relationship_type' && a.key && r.key === a.key && DATA_MODEL_ATTRIBUTE_KEYS.includes(a.key)));
       if (!row) { await createAttribute(tx, ctx, owner, attributeInput(a)); continue; }
       const before = toAttribute(row);
-      const beforeDoc = { ...before, defaultValue: before.defaultValue ?? undefined, targetType: typeName(before.targetObjectTypeId) };
+      const beforeDoc = { ...before, defaultValue: before.defaultValue ?? undefined, targetType: typeName(before.targetObjectTypeId), calculation: undefined };
       const fields = attributeChanges(beforeDoc, a);
       if (fields.length === 0) continue;
       if (fields.includes('targetType')) {
         throw conflict(`${ownerName}'s ${before.name} refers to ${beforeDoc.targetType ?? 'no type'}, and the file says ${a.targetType ?? 'no type'}. What a reference attribute refers to cannot change, so nothing was imported`);
       }
       await updateAttribute(tx, ctx, before.id, {
-        type: a.type, required: a.required, unique: a.unique, defaultValue: a.defaultValue ?? null, options: mergedOptions(before.options, a.options),
+        type: a.type, required: a.required, unique: a.unique, defaultValue: a.defaultValue ?? null, options: mergedOptions(before.options, a.options), unit: a.unit ?? null,
       });
     }
   };
@@ -895,6 +962,23 @@ export async function applyDocument(tx: Tx, ctx: Ctx, doc: MetamodelDocument) {
     }
     relationshipIds.set(r, id);
     await mergeAttributes({ kind: 'relationship_type', id }, `${r.source} ${r.name} ${r.target}`, r.attributes);
+  }
+  // Calculated attributes (1.28), once everything they name exists and before a type switches one of the root's off.
+  const calculating = [...(doc.root ? [{ id: root.id, name: root.name, attributes: doc.root.attributes }] : []), ...ordered.map((t) => ({ id: idOf(t.name), name: t.name, attributes: t.attributes }))]
+    .flatMap((t) => t.attributes.filter((a) => a.type === 'calculated').map((a) => ({ type: t, a })));
+  if (calculating.length) {
+    const fresh = await loadMetamodel(tx);
+    // The root goes by the organisation's name for it, whatever the file calls it.
+    const settled = (name: string) => objectTypeOf(fresh, idOf(name))!.name;
+    for (const { type, a } of calculating) {
+      const found = calculationFromDocument(fresh, { ...a.calculation!, path: a.calculation!.path.map((s) => ({ ...s, source: settled(s.source), target: settled(s.target) })) });
+      if ('problem' in found) throw conflict(`${type.name}'s ${a.name} cannot be calculated, because ${found.problem}, so nothing was imported`);
+      const existing = objectTypeOf(fresh, type.id)!.attributes.find((x) => !x.inheritedFrom && sameName(x.name, a.name));
+      if (!existing) await createAttribute(tx, ctx, { kind: 'object_type', id: type.id }, { ...attributeInput(a), calculation: found.calculation });
+      else if (existing.type !== 'calculated' || !sameCalculation(calculationToDocument(fresh, existing.calculation!), calculationToDocument(fresh, found.calculation))) {
+        await updateAttribute(tx, ctx, existing.id, { type: 'calculated', calculation: found.calculation });
+      }
+    }
   }
   // Connector settings name relationship types, so they come once those exist (1.20). Parents first, as above.
   for (const t of ordered) {

@@ -71,6 +71,9 @@ export const recentObjectsQuery = z.object({
   ...paging,
 }).strict();
 export type RecentObjectsQuery = z.infer<typeof recentObjectsQuery>;
+/** The objects behind a calculated value, narrowed by the catalogue's tree (2.20, 4.10). */
+export const calculationBreakdownQuery = catalogueTypeFilter.extend(paging).strict();
+export type CalculationBreakdownQuery = z.infer<typeof calculationBreakdownQuery>;
 /** What the recent list adds to each object, whose `updatedAt` is when it last changed. */
 export interface RecentObjectExtras {
   /** Who made the last change, if the history records one. A copied workspace's objects have none. */

@@ -7,6 +7,7 @@ export * from './metamodelMerge.js';
 export * from './roles.js';
 export * from './diagrams.js';
 export * from './hierarchy.js';
+export * from './calculations.js';
 export * from './containment.js';
 export * from './subject.js';
 export * from './hierarchyDiagram.js';

@@ -36,7 +36,7 @@ npm test -w @flow-ea/web -- src/canvas/canvas.test.ts
 # Browser tests against the test stack. `up` rebuilds images, so re-run it after changing code
 scripts/test-stack.sh up
 export WEB_URL=http://localhost:18080 KEYCLOAK_URL=http://localhost:18180 KAFKA_BROKERS=localhost:29092
-npx playwright test announcement canvas connectors docs exploration governance leanix live login members promotion reviews root sso subject -g "part of the test name"
+npx playwright test announcement calculations canvas connectors docs exploration governance leanix live login members promotion reviews root sso subject -g "part of the test name"
 npx playwright test performance
 node scripts/smoke.mjs
 scripts/test-stack.sh down
@@ -73,6 +73,8 @@ An npm workspace: `packages/shared` (zod schemas and rules, used by both sides),
 **Text and languages.** Everything the web app says goes through `tr('English text', { values })` or, for a sentence holding a link or bold text, `<Trans i18nKey="… <a>…</a> …" components={{ a: <Link /> }} />`, both from `apps/web/src/i18n.tsx`. The English text is the key. Name a value `count` only when the text changes with the number, since each language then needs every plural form. The translations are `apps/web/public/locales/<tag>.json`, fetched at start, and a deployment chooses which are offered with `FLOW_EA_LANGUAGES`. Names from the metamodel, what people enter and the API's messages are shown as they are, and files and exports stay in English. `src/i18n.test.ts` fails on text written straight into a component, or missing from a file.
 
 **Rules shared by both sides.** Metamodel logic belongs in `packages/shared` when both sides need it: `placeableTypeIds` (`diagrams.ts`), `canContain` and `containmentRelationship` (`hierarchy.ts`), `validateAttributes` (`attributes.ts`). The web app uses them to offer choices, and the API enforces them. Subtypes inherit through `lineageOf` and `familyOf`.
+
+**Calculated attributes.** An attribute of type `calculated` (1.28) holds a definition and never a value: `repo/calculations.ts` works results out when read, for the object's page (2.20). Rules are in `shared/calculations.ts`. Anything that enters, filters, lists or exports attribute values must take them through `storedAttributes`, and a metamodel change that could break a calculation must call `recheckCalculations` (`repo/metamodel.ts`).
 
 **Diagrams.** A diagram changes through batches of ops (`diagramOp` in `shared/diagrams.ts`, applied in `repo/diagrams.ts`). Each batch returns its inverse, which is what undo replays, so undo covers layout and not model changes. `apps/web/src/canvas/useDiagram.ts` applies ops locally first (`ops.ts`), queues them to the server, and reloads if one is refused. In `CanvasPage.tsx`, diagram state is the source of truth and is projected into React Flow nodes by an effect; positions and sizes are saved by `flush` once a drag or resize settles.
 

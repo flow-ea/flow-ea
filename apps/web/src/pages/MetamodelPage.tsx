@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { CalculationFields, calculationOf, describeCalculation, draftOf } from '../components/CalculationFields';
 import { ErrorMessage, Field, Panel, Swatch, useAction, Disclosure } from '../components/ui';
 import { useSession } from '../session';
 import { DIAGRAM_TYPES, diagramTypesOf, FILES, relationshipsOf, resolveSelection, treeHas, typeTree, type RelationshipRow, type Selection, type TreeNode } from './metamodelNavigation';
@@ -72,7 +73,8 @@ function ObjectTypeForm({ initial, parentTypeId, types, isRoot = false, onDone }
 
 interface MergeCandidate { id: string; name: string; type: AttributeType; objectTypeName: string; values: number }
 
-function AttributeEditor({ url, initial, objectTypes, mergeable = false, onDone }: { url: string; initial?: AttributeDef; objectTypes: ObjectType[]; mergeable?: boolean; onDone: () => void }) {
+/** `typeId` is the object type the attribute is on, and absent on a relationship type, which has no calculated attributes (1.28). */
+function AttributeEditor({ url, initial, m, typeId, mergeable = false, onDone }: { url: string; initial?: AttributeDef; m: Metamodel; typeId?: string; mergeable?: boolean; onDone: () => void }) {
   const { M } = useSession();
   const [name, setName] = useState(initial?.name ?? '');
   const [type, setType] = useState<AttributeType>(initial?.type ?? 'text');
@@ -81,6 +83,11 @@ function AttributeEditor({ url, initial, objectTypes, mergeable = false, onDone 
   const [options, setOptions] = useState(initial?.options.join(', ') ?? '');
   const [defaultText, setDefaultText] = useState(initial?.defaultValue === null || initial?.defaultValue === undefined ? '' : JSON.stringify(initial.defaultValue).replace(/^"|"$/g, ''));
   const [target, setTarget] = useState(initial?.targetObjectTypeId ?? '');
+  const [unit, setUnit] = useState(initial?.unit ?? '');
+  const [calculation, setCalculation] = useState(draftOf(initial?.calculation));
+  const isCalculated = type === 'calculated';
+  // An attribute cannot start or stop being calculated, so its form does not offer it.
+  const kinds = ATTRIBUTE_TYPES.filter((t) => (initial ? (t === 'calculated') === (initial.type === 'calculated') : t !== 'calculated' || !!typeId));
   const a = useAction();
   const isSelect = type === 'single_select' || type === 'multi_select';
   // Adding to the root type first offers to merge the same-named attributes types already have (1.25).
@@ -94,6 +101,10 @@ function AttributeEditor({ url, initial, objectTypes, mergeable = false, onDone 
     return defaultText;
   };
   const submit = async (merge?: string[]) => {
+    const chosen = isCalculated ? calculationOf(calculation) : null;
+    if (isCalculated && !chosen) { a.fail(calculation.step ? tr('Choose the attribute to use') : tr('Choose a relationship to follow')); return; }
+    const rules = isCalculated ? { required: false, unique: false, defaultValue: null, calculation: chosen } : { required, unique, defaultValue: parseDefault() };
+    const counted = type === 'number' ? { unit: unit.trim() || null } : {};
     const list = isSelect ? options.split(',').map((s) => s.trim()).filter(Boolean) : [];
     if (mergeable && !initial && !merge) {
       let found: MergeCandidate[] = [];
@@ -101,8 +112,8 @@ function AttributeEditor({ url, initial, objectTypes, mergeable = false, onDone 
       if (found.length > 0) { setCandidates(found); return; }
     }
     const done = await a.run(() => (initial
-      ? api.patch(`${M}/attributes/${initial.id}`, { name, required, unique, type, options: list, defaultValue: parseDefault() })
-      : api.post(url, { name, type, required, unique, options: list, defaultValue: parseDefault(), ...(type === 'reference' ? { targetObjectTypeId: target || null } : {}), ...(merge ? { merge } : {}) })));
+      ? api.patch(`${M}/attributes/${initial.id}`, { name, type, options: list, ...rules, ...counted })
+      : api.post(url, { name, type, options: list, ...rules, ...counted, ...(type === 'reference' ? { targetObjectTypeId: target || null } : {}), ...(merge ? { merge } : {}) })));
     if (done) onDone();
   };
   const blocking = candidates?.filter((c) => c.type !== type) ?? [];
@@ -112,7 +123,7 @@ function AttributeEditor({ url, initial, objectTypes, mergeable = false, onDone 
         <Field label={tr('Attribute name')} error={fieldError(a, 'name')}><input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
         <Field label={tr('Type')}>
           <select value={type} onChange={(e) => setType(e.target.value as AttributeType)}>
-            {ATTRIBUTE_TYPES.map((t) => <option key={t} value={t}>{attributeTypeLabel(t)}</option>)}
+            {kinds.map((t) => <option key={t} value={t}>{attributeTypeLabel(t)}</option>)}
           </select>
         </Field>
         {isSelect && <Field label={tr('Options, separated by commas')} error={fieldError(a, 'options')}><input value={options} onChange={(e) => setOptions(e.target.value)} /></Field>}
@@ -120,17 +131,19 @@ function AttributeEditor({ url, initial, objectTypes, mergeable = false, onDone 
           <Field label={tr('Refers to')} error={fieldError(a, 'targetObjectTypeId')}>
             <select value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="">{tr('Choose…')}</option>
-              {objectTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {m.objectTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </Field>
         )}
-        {type !== 'user' && type !== 'reference' && (
+        {type === 'number' && <Field label={tr('Unit')} error={fieldError(a, 'unit')} hint={tr('Such as £ or days. Only a label: changing it converts nothing')}><input value={unit} maxLength={20} size={8} onChange={(e) => setUnit(e.target.value)} /></Field>}
+        {isCalculated && typeId && <CalculationFields m={m} typeId={typeId} value={calculation} onChange={setCalculation} error={fieldError(a, 'calculation')} />}
+        {type !== 'user' && type !== 'reference' && !isCalculated && (
           <Field label={tr('Default')} error={fieldError(a, 'defaultValue')} {...(type === 'boolean' ? { hint: tr('true or false') } : {})}>
             <input value={defaultText} onChange={(e) => setDefaultText(e.target.value)} />
           </Field>
         )}
-        <label className="check"><input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} /> {tr('Required')}</label>
-        <label className="check"><input type="checkbox" checked={unique} onChange={(e) => setUnique(e.target.checked)} /> {tr('Unique')}</label>
+        {!isCalculated && <label className="check"><input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} /> {tr('Required')}</label>}
+        {!isCalculated && <label className="check"><input type="checkbox" checked={unique} onChange={(e) => setUnique(e.target.checked)} /> {tr('Unique')}</label>}
       </div>
       {candidates && (
         <div className="notice" role="status">
@@ -163,11 +176,11 @@ function AttributeEditor({ url, initial, objectTypes, mergeable = false, onDone 
   );
 }
 
-function Attributes({ url, attributes, objectTypes, root, mergeable = false, canEdit, onError }: {
-  url: string; attributes: AttributeDef[]; objectTypes: ObjectType[]; root?: ObjectType; mergeable?: boolean; canEdit: boolean; onError: ReturnType<typeof useAction>;
+function Attributes({ url, attributes, m, typeId, mergeable = false, canEdit, onError }: {
+  url: string; attributes: AttributeDef[]; m: Metamodel; typeId?: string; mergeable?: boolean; canEdit: boolean; onError: ReturnType<typeof useAction>;
 }) {
   const { M } = useSession();
-  const typeName = (id: string | null) => (id ? objectTypeOf({ root, objectTypes }, id)?.name : undefined);
+  const typeName = (id: string | null) => (id ? objectTypeOf(m, id)?.name : undefined);
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const editingAttr = attributes.find((x) => x.id === editing);
   return (
@@ -180,7 +193,7 @@ function Attributes({ url, attributes, objectTypes, root, mergeable = false, can
           {attributes.map((x) => (
             <tr key={x.id} id={x.id}>
               <td>{x.name}{x.inheritedFrom && <span className="muted"> · {tr('from {{name}}', { name: typeName(x.inheritedFrom) })}</span>}</td>
-              <td>{attributeTypeLabel(x.type)}{x.options.length > 0 && `: ${x.options.join(', ')}`}{x.targetObjectTypeId && `: ${objectTypes.find((t) => t.id === x.targetObjectTypeId)?.name ?? ''}`}</td>
+              <td>{attributeTypeLabel(x.type)}{x.options.length > 0 && `: ${x.options.join(', ')}`}{x.targetObjectTypeId && `: ${typeName(x.targetObjectTypeId) ?? ''}`}{x.unit && `: ${x.unit}`}{x.calculation && `: ${describeCalculation(m, x.calculation)}`}</td>
               <td>{[x.required && tr('Required'), x.unique && tr('Unique'), x.defaultValue !== null && tr('Default {{value}}', { value: JSON.stringify(x.defaultValue) })].filter(Boolean).join(', ')}</td>
               {canEdit && (x.inheritedFrom ? <td className="muted">{tr('Edit it on {{name}}', { name: typeName(x.inheritedFrom) })}</td> : (
                 <td className="row">
@@ -192,8 +205,8 @@ function Attributes({ url, attributes, objectTypes, root, mergeable = false, can
           ))}
         </tbody>
       </table>}
-      {editing === 'new' && <AttributeEditor url={url} objectTypes={objectTypes} mergeable={mergeable} onDone={() => setEditing(null)} />}
-      {editingAttr && <AttributeEditor key={editingAttr.id} url={url} initial={editingAttr} objectTypes={objectTypes} onDone={() => setEditing(null)} />}
+      {editing === 'new' && <AttributeEditor url={url} m={m} {...(typeId ? { typeId } : {})} mergeable={mergeable} onDone={() => setEditing(null)} />}
+      {editingAttr && <AttributeEditor key={editingAttr.id} url={url} initial={editingAttr} m={m} {...(typeId ? { typeId } : {})} onDone={() => setEditing(null)} />}
       {canEdit && editing === null && <button onClick={() => setEditing('new')}>{tr('Add attribute')}</button>}
     </>
   );
@@ -617,7 +630,7 @@ function RelationshipItem({ row, m, canEdit, startOpen }: { row: RelationshipRow
             </div>
           )}
           {edit && <RelationshipTypeForm m={m} initial={r} onDone={() => setEdit(false)} />}
-          <Attributes url={`${M}/relationship-types/${r.id}/attributes`} attributes={r.attributes} objectTypes={m.objectTypes} root={m.root} canEdit={canEdit} onError={a} />
+          <Attributes url={`${M}/relationship-types/${r.id}/attributes`} attributes={r.attributes} m={m} canEdit={canEdit} onError={a} />
         </div>
       )}
     </li>
@@ -661,7 +674,7 @@ function TypeDetail({ t, m, canEdit, selection, onAddSubtype }: { t: ObjectType;
       {subtypes.length > 0 && <ul className="inline">{subtypes.map((x) => <li key={x.id}><Link to={`#${x.id}`}><Swatch colour={x.colour} /> {x.name}</Link></li>)}</ul>}
       {canEdit && !isRoot && <button onClick={onAddSubtype}>{tr('Add subtype')}</button>}
 
-      <Attributes url={`${M}/object-types/${t.id}/attributes`} attributes={t.attributes} objectTypes={m.objectTypes} root={m.root} mergeable={isRoot} canEdit={canEdit} onError={a} />
+      <Attributes url={`${M}/object-types/${t.id}/attributes`} attributes={t.attributes} m={m} typeId={t.id} mergeable={isRoot} canEdit={canEdit} onError={a} />
       <Statuses t={t} m={m} canEdit={canEdit} />
       {!isRoot && <RootItems t={t} m={m} canEdit={canEdit} />}
       {!isRoot && <ConnectorSettingEditor t={t} m={m} canEdit={canEdit} />}

@@ -11,6 +11,8 @@ import { DomainField, DuplicateWarning, LinksField, ParentField, useDomains } fr
 import { ErrorMessage, Field, Panel, Swatch, useAction } from '../components/ui';
 import { SubjectDiagramDialog } from '../components/SubjectTypes';
 import { useSession, type ModelObject } from '../session';
+import { CalculatedValues } from '../components/CalculatedValues';
+import { withUnit } from '../units';
 import { formatDateTime, formatNumber, tr } from '../i18n';
 import { Trans } from 'react-i18next';
 
@@ -160,7 +162,7 @@ function Dependencies({ objectId, metamodel }: { objectId: string; metamodel: Me
                 <li key={i.relationshipId} id={`relationship-${i.relationshipId}`} className={hash === `#relationship-${i.relationshipId}` ? 'highlight' : ''}>
                   <Link to={`/objects/${i.object.id}`}>{i.object.name}</Link> <span className="muted">{metamodel.objectTypes.find((x) => x.id === i.object.objectTypeId)?.name}</span>
                   {i.via && <span className="muted"> <Trans i18nKey="through <a>{{name}}</a>" values={{ name: i.via.name }} components={{ a: <Link to={`/objects/${i.via.id}`} /> }} /></span>}
-                  {t?.attributes.filter((d) => i.attributes[d.key] !== undefined).map((d) => <span key={d.key} className="muted"> · {d.name}: {String(i.attributes[d.key])}</span>)}
+                  {t?.attributes.filter((d) => i.attributes[d.key] !== undefined).map((d) => <span key={d.key} className="muted"> · {d.name}: {withUnit(String(i.attributes[d.key]), d.unit)}</span>)}
                 </li>
               ))}
             </ul>
@@ -471,6 +473,7 @@ export function ObjectPage() {
       </Panel>
       {confirmDelete && <DeleteObjectDialog objectId={o.id} onClose={() => setConfirmDelete(false)} onDeleted={() => navigate('/objects')} />}
       {movingDomain && <DomainMoveDialog object={o} domainId={domainId} onClose={() => setMovingDomain(false)} onConfirm={() => { setMovingDomain(false); saveNow(); }} />}
+      <CalculatedValues objectId={o.id} type={type} metamodel={mm.data} />
       <Children objectId={o.id} metamodel={mm.data} />
       <Panel title={tr('Relationships')}>
         <Dependencies objectId={o.id} metamodel={mm.data} />

@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { attributeValueError, isUnset } from './attributes.js';
+import { calculationInput, type Calculation } from './calculations.js';
 
 export const ATTRIBUTE_TYPES = [
   'text', 'long_text', 'number', 'date', 'boolean',
-  'single_select', 'multi_select', 'url', 'user', 'reference',
+  'single_select', 'multi_select', 'url', 'user', 'reference', 'calculated',
 ] as const;
 export type AttributeType = (typeof ATTRIBUTE_TYPES)[number];
 
@@ -68,6 +69,8 @@ export const diagramTypeInput = z.object({
 
 export const statusInput = z.object({ name, colour: colour.default('#808080') }).strict();
 
+export const attributeUnit = z.string().trim().min(1, 'Enter a unit').max(20);
+
 const attributeFields = {
   name,
   type: z.enum(ATTRIBUTE_TYPES),
@@ -75,16 +78,26 @@ const attributeFields = {
   unique: z.boolean().default(false),
   defaultValue: z.unknown().optional(),
   options: z.array(z.string().trim().min(1).max(200)).max(500).default([]),
+  /** What a number is counted in, such as £ or days (1.27). A label, which converts nothing. */
+  unit: attributeUnit.nullish(),
 };
 
 /** Rules that hold wherever an attribute is defined, by id (API) or by name (document). */
 export function attributeDefinitionIssues(a: {
   name: string; type: AttributeType; unique: boolean; required: boolean; defaultValue?: unknown; options: string[];
+  unit?: string | null | undefined; calculation?: unknown;
 }): { field: string; message: string }[] {
   const issues: { field: string; message: string }[] = [];
   const isSelect = a.type === 'single_select' || a.type === 'multi_select';
   if (isSelect && a.options.length === 0) issues.push({ field: 'options', message: 'Add at least one option' });
   if (!isSelect && a.options.length > 0) issues.push({ field: 'options', message: 'Only select attributes have options' });
+  if (a.unit && a.type !== 'number') issues.push({ field: 'unit', message: 'Only number attributes have a unit' });
+  if (a.type === 'calculated') {
+    if (!a.calculation) issues.push({ field: 'calculation', message: 'Choose what to calculate' });
+    if (a.required || a.unique || !isUnset(a.defaultValue)) issues.push({ field: 'type', message: 'A calculated attribute cannot be required, unique or have a default' });
+    return issues;
+  }
+  if (a.calculation) issues.push({ field: 'calculation', message: 'Only calculated attributes have a calculation' });
   if (new Set(a.options).size !== a.options.length) issues.push({ field: 'options', message: 'Options must be different from each other' });
   if (a.unique && (a.type === 'boolean' || a.type === 'multi_select' || a.type === 'long_text')) {
     issues.push({ field: 'unique', message: 'This attribute type cannot be unique' });
@@ -104,6 +117,8 @@ export function attributeDefinitionIssues(a: {
 export const attributeInput = z.object({
   ...attributeFields,
   targetObjectTypeId: z.string().uuid().nullish(),
+  /** For a calculated attribute, what it works out (1.28). */
+  calculation: calculationInput.nullish(),
 }).strict().superRefine((a, ctx) => {
   for (const i of attributeDefinitionIssues(a)) ctx.addIssue({ code: 'custom', path: [i.field], message: i.message });
   if (a.type === 'reference' && !a.targetObjectTypeId) {
@@ -133,6 +148,8 @@ export const attributeUpdate = z.object({
   type: z.enum(ATTRIBUTE_TYPES).optional(),
   defaultValue: z.unknown().optional(),
   options: z.array(z.string().trim().min(1).max(200)).max(500).optional(),
+  unit: attributeUnit.nullable().optional(),
+  calculation: calculationInput.optional(),
 }).strict();
 
 // ---- API response shapes
@@ -147,6 +164,10 @@ export interface AttributeDef {
   defaultValue: unknown;
   options: string[];
   targetObjectTypeId: string | null;
+  /** What its numbers are counted in (1.27), or null. */
+  unit: string | null;
+  /** What a calculated attribute works out (1.28). Null on every other. */
+  calculation: Calculation | null;
   position: number;
   /** Set on a subtype's copy when the attribute is defined on an ancestor. */
   inheritedFrom?: string | null;

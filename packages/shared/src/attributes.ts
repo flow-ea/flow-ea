@@ -48,6 +48,8 @@ export function attributeValueError(def: Pick<AttributeDef, 'name' | 'type' | 'o
     case 'user':
     case 'reference':
       return typeof v === 'string' && UUID.test(v) ? null : `${n} must be chosen from the list`;
+    case 'calculated':
+      return `${n} is calculated, so it cannot be given a value`;
   }
 }
 

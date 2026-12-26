@@ -1,10 +1,11 @@
-import { matrixOptionFits, relationshipTypeOf, usesLeanix, type AttributeDef, type DiagramSettings, type MatrixExpansion, type MatrixSettings, type MatrixTree, type Metamodel } from '@flow-ea/shared';
+import { matrixOptionFits, relationshipTypeOf, storedAttributes, usesLeanix, type AttributeDef, type DiagramSettings, type MatrixExpansion, type MatrixSettings, type MatrixTree, type Metamodel } from '@flow-ea/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown, ChevronRight, Settings2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Modal } from '../components/Modal';
+import { withUnit } from '../units';
 import { cellAttributeTypeOf, MatrixFields, matrixChoiceReady, matrixRelationships, type MatrixChoice } from '../components/MatrixFields';
 import { ErrorMessage, useAction } from '../components/ui';
 import { AttributeValue, PAGE_SIZE, showValue } from '../pages/ObjectsPage';
@@ -264,9 +265,9 @@ export function MatrixView({ info, metamodel }: { info: DiagramInfo; metamodel: 
   const painter = useMemo(() => {
     if (!data?.cellAttribute) return null;
     const names = new Map(data.cells.filter((c) => c.valueName !== undefined).map((c) => [String(c.value), c.valueName!]));
-    const { type } = data.cellAttribute;
+    const { type, unit } = data.cellAttribute;
     const words = (v: unknown) => (type === 'user' || type === 'reference' ? names.get(String(v)) ?? tr('Not found')
-      : type === 'number' && typeof v === 'number' ? formatNumber(v) : showValue({ type } as AttributeDef, v));
+      : type === 'number' && typeof v === 'number' ? withUnit(formatNumber(v), unit) : showValue({ type } as AttributeDef, v));
     return paintValues(data.cellAttribute, data.cells.map((c) => c.value), words);
   }, [data]);
   const valued = (cells: MatrixData['cells']) => cells.find((c) => c.value !== undefined && c.value !== null);
@@ -427,7 +428,7 @@ export function CatalogueView({ info, metamodel }: { info: DiagramInfo; metamode
         <details className="filters">
           <summary>{tr('Columns')}</summary>
           <div className="checks">
-            {type.attributes.map((d) => (
+            {storedAttributes(type.attributes).map((d) => (
               <label className="check" key={d.key}>
                 <input type="checkbox" checked={settings.attributeKeys.includes(d.key)} onChange={(e) => save({ ...settings, attributeKeys: e.target.checked ? [...settings.attributeKeys, d.key] : settings.attributeKeys.filter((k) => k !== d.key) })} />
                 {d.name}

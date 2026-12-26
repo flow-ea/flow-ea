@@ -1,4 +1,4 @@
-import { connectorOf, endFits, governanceKinds, lineageOf, type Metamodel, type ReviewDefinition, type TaskTarget } from '@flow-ea/shared';
+import { connectorOf, endFits, governanceKinds, lineageOf, storedAttributes, type Metamodel, type ReviewDefinition, type TaskTarget } from '@flow-ea/shared';
 import type { DescribedDiagram } from '../repo/governance.js';
 
 /**
@@ -34,8 +34,10 @@ export function metamodelSlice(m: Metamodel, typeId: string): string {
   const lines = [`The reviewed object is a ${type.name}${lineage.length > 1 ? ` (a kind of ${lineage.slice(1).map(name).join(', then ')})` : ''}.`];
   if (type.description) lines.push(`${type.name}: ${type.description}`);
   lines.push('', `Attributes of ${type.name}:`);
-  for (const a of type.attributes) lines.push(`- ${a.name} (key ${a.key}, ${a.type}${a.options.length ? `, one of: ${a.options.join(', ')}` : ''})`);
-  if (type.attributes.length === 0) lines.push('- none');
+  // Calculated attributes have no value to compare or propose (1.28).
+  const attributes = storedAttributes(type.attributes);
+  for (const a of attributes) lines.push(`- ${a.name} (key ${a.key}, ${a.type}${a.unit ? ` in ${a.unit}` : ''}${a.options.length ? `, one of: ${a.options.join(', ')}` : ''})`);
+  if (attributes.length === 0) lines.push('- none');
   lines.push(`Statuses: ${type.statuses.map((s) => s.name).join(', ') || 'none'}. Use the attribute name "status" for the status.`);
   lines.push('', 'Relationships it can have:');
   const touching = m.relationshipTypes.filter((r) => endFits(types, typeId, r.sourceTypeId, r.id) || endFits(types, typeId, r.targetTypeId, r.id));
@@ -198,7 +200,7 @@ export function metamodelOverview(m: Metamodel): string {
   const name = (id: string) => [...m.objectTypes, m.root].find((t) => t.id === id)?.name ?? 'unknown';
   return [
     'Object types:',
-    ...m.objectTypes.map((t) => `- ${t.name}${t.parentTypeId ? ` (a kind of ${name(t.parentTypeId)})` : ''}. Attributes: ${t.attributes.map((a) => `${a.name} (${a.type}${a.options.length ? `: ${a.options.join(', ')}` : ''})`).join('; ') || 'none'}. Statuses: ${t.statuses.map((s) => s.name).join(', ') || 'none'}.`),
+    ...m.objectTypes.map((t) => `- ${t.name}${t.parentTypeId ? ` (a kind of ${name(t.parentTypeId)})` : ''}. Attributes: ${storedAttributes(t.attributes).map((a) => `${a.name} (${a.type}${a.unit ? ` in ${a.unit}` : ''}${a.options.length ? `: ${a.options.join(', ')}` : ''})`).join('; ') || 'none'}. Statuses: ${t.statuses.map((s) => s.name).join(', ') || 'none'}.`),
     'Relationships:',
     ...m.relationshipTypes.map((r) => `- ${name(r.sourceTypeId)} "${r.name}" ${name(r.targetTypeId)}${r.inverseName ? ` (read the other way: "${r.inverseName}")` : ''}`),
   ].join('\n');
