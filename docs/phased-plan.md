@@ -19,7 +19,7 @@ This plan sequences `docs/requirements.md` against the components in `docs/archi
 | Next: Governance tasks | Built, with the gaps in its notes | Trying with a real model, and evaluating the built-in templates. The defaults listed under the phase are still to confirm |
 | Next: Matrices | Steps 1 and 3 built | Steps 2 and 4 to 6, listed as actions under the phase. New stories are needed for most of them |
 | Next: External database | Planned | Everything, listed as actions under the phase. Its story is still to write |
-| Next: Calculations | Step 1 built, with the gaps in its notes | Steps 2 to 5, listed as actions under the phase. Trying step 1 with real people |
+| Next: Calculations | Step 1 and conditions (1.32) built, with the gaps in their notes | Steps 2 to 5, listed as actions under the phase. Trying step 1 with real people |
 | Later: Reviews against sources | Built, with the gaps in its notes | Trying with real sources (GitHub, Confluence, ServiceNow) and a real model, and the evaluations of the built-in templates. The health overview (4.9) waits for phase 5b, and a catalogue filter for open findings is not built |
 | Later: Internationalisation | Built, with the gaps in its notes | A native speaker's reading of the French and Polish text. Server messages stay in English, by decision |
 
@@ -822,7 +822,7 @@ Added 2026-12-21 at the product owner's request. An installation chooses where P
 
 ## Next: Calculations
 
-**Stories:** 1.27 to 1.31, 2.20, 3.45, 4.11 and 4.12, with 1.16, 4.10 and 12.6 where they meet a calculated attribute
+**Stories:** 1.27 to 1.32, 2.20, 3.45, 4.11 and 4.12, with 1.16, 4.10 and 12.6 where they meet a calculated attribute
 
 Added 2026-12-22 at the product owner's request. The example is an Initiative that delivers Benefits, and people wanting the total value of what it delivers. The calculation belongs to the object type and not to the relationship type: the relationship is only the path it follows, so one relationship type can serve any number of calculations, and nothing about benefits is built in.
 
@@ -867,6 +867,13 @@ Added 2026-12-22 at the product owner's request. The example is an Initiative th
 **Gaps in step 1**
 - Results are not live: they refresh when the page is opened or returned to.
 - The breakdown names up to five others that count an object, and says how many more there are.
+
+**Conditions** (1.32, built 2026-12-26)
+
+Added at the product owner's request, to total direct benefits apart from indirect ones.
+- The condition is on an attribute of the related object, and not of the relationship. It is one attribute, with "is one of" the only comparison, so it works on single and multi selects. More conditions or comparisons wait until someone needs them.
+- An object with no value for the attribute is left out, and the result does not mention it. This differs from a missing number, which is reported as a gap.
+- It is stored in the calculation as `where`, null when there is none. Calculations saved before it have no such field, which `storedCalculation` fills in, so there is no migration.
 
 **Step 2: In lists and on cards** (3.45, 4.11)
 - [ ] Measure sorting and filtering at N3 scale first, since both work a result out for every matching object. If it misses N2's 2 seconds, settle whether to store results or to offer the column without sorting before building the rest.

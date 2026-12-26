@@ -29,16 +29,23 @@ function reached(sql: Sql, workspaceId: string, a: AttributeDef, owners?: { ids:
   ].join(' UNION ');
 }
 
-/** The value a calculation uses from the object aliased i, or null where it has none, and the statuses that count. */
+/** The value a calculation uses from the object aliased i, or null where it has none, and which of the objects count: those with its statuses and its chosen values (1.32). */
 function usedValue(sql: Sql, m: Metamodel, a: AttributeDef): { value: string; where: string } {
   const c = a.calculation!;
-  const where = c.statusIds.length ? ` AND i.status_id = ANY(${sql.p(c.statusIds)}::uuid[])` : '';
-  const used = c.attributeId ? [m.root, ...m.objectTypes].flatMap((t) => t.attributes).find((x) => x.id === c.attributeId) : undefined;
+  const attribute = (id: string | null | undefined) => (id ? [m.root, ...m.objectTypes].flatMap((t) => t.attributes).find((x) => x.id === id) : undefined);
+  // A type that has switched a root attribute off keeps its values stored, and they take no part (1.24).
+  const unlessOff = (id: string) => {
+    const off = m.objectTypes.filter((t) => rootExclusionsOf(m.objectTypes, t.id).has(id)).map((t) => t.id);
+    return off.length ? ` AND i.object_type_id <> ALL(${sql.p(off)}::uuid[])` : '';
+  };
+  let where = c.statusIds.length ? ` AND i.status_id = ANY(${sql.p(c.statusIds)}::uuid[])` : '';
+  const by = attribute(c.where?.attributeId);
+  // The same test fits a single select, stored as text, and a multi select, stored as a list. No value matches nothing.
+  if (c.where && by) where += ` AND i.attributes->(${sql.p(by.key)}::text) ?| ${sql.p(c.where.values)}::text[]${unlessOff(by.id)}`;
+  const used = attribute(c.attributeId);
   if (!used) return { value: 'NULL::numeric', where };
   const key = sql.p(used.key);
-  // A type that has switched a root attribute off keeps its values stored, and they take no part (1.24).
-  const off = m.objectTypes.filter((t) => rootExclusionsOf(m.objectTypes, t.id).has(used.id)).map((t) => t.id);
-  const kept = off.length ? ` AND i.object_type_id <> ALL(${sql.p(off)}::uuid[])` : '';
+  const kept = unlessOff(used.id);
   return {
     value: used.type === 'date'
       ? `CASE WHEN jsonb_typeof(i.attributes->(${key}::text)) = 'string'${kept} THEN i.attributes->>(${key}::text) END COLLATE "C"`

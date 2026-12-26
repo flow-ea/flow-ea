@@ -43,6 +43,8 @@ Choose **What is behind it** to list the objects a result comes from:
 - **Also counted by** names other objects whose own result includes the same one. Each shows its full value, so adding their results together would count it more than once.
 - The filter panel narrows the list, and not the result.
 
+A calculation can use only some of the related objects, such as those with a certain status or value. **How** says which, and the list holds only those.
+
 An object related twice by the same relationship type counts once, and archived objects do not count.
 
 ## Delete an object

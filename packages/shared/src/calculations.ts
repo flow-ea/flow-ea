@@ -32,6 +32,11 @@ export const calculationInput = z.object({
   attributeId: z.string().uuid().nullable().default(null),
   /** Only objects with one of these statuses count. Empty means all of them. */
   statusIds: z.array(z.string().uuid()).max(500).default([]),
+  /** Only objects whose select attribute has one of these values count (1.32), so those with none do not. Null means all of them. */
+  where: z.object({
+    attributeId: z.string().uuid(),
+    values: z.array(z.string().min(1).max(200)).min(1, 'Choose at least one value').max(200),
+  }).strict().nullable().default(null),
 }).strict();
 export type Calculation = z.infer<typeof calculationInput>;
 
@@ -46,6 +51,10 @@ export const calculationDocument = z.object({
   function: z.enum(CALCULATION_FUNCTIONS),
   attribute: z.string().trim().min(1).max(200).optional().describe('The attribute of the objects reached to use. Left out for a count'),
   statuses: z.array(z.string().trim().min(1).max(200)).default([]).describe('Only objects with one of these statuses count. Left out, all do'),
+  where: z.object({
+    attribute: z.string().trim().min(1).max(200).describe('A single or multi select attribute of the objects reached'),
+    values: z.array(z.string().trim().min(1).max(200)).min(1).max(200).describe('Options of it, any one of which is enough'),
+  }).strict().optional().describe('Only objects whose attribute has one of these values count (1.32). Left out, all do'),
 }).strict().describe('What a calculated attribute works out (1.28)');
 export type CalculationDocument = z.infer<typeof calculationDocument>;
 
@@ -57,7 +66,7 @@ export interface CalculationModel {
 }
 type CalculationType = TypeNode & {
   name: string;
-  attributes: readonly Pick<AttributeDef, 'id' | 'name' | 'type'>[];
+  attributes: readonly Pick<AttributeDef, 'id' | 'name' | 'type' | 'options'>[];
   statuses: readonly Pick<Status, 'id' | 'name'>[];
 };
 
@@ -90,11 +99,17 @@ const FITTING: Record<CalculationFunction, readonly AttributeType[]> = {
   count: [], sum: ['number'], average: ['number'], lowest: ['number', 'date'], highest: ['number', 'date'],
 };
 
-/** The attributes of the objects reached that a function can use. Each must be one that every object reached has. */
-export function calculationAttributes(m: CalculationModel, step: CalculationStep, fn: CalculationFunction) {
+/** The attributes of these types that every object a step reaches has. */
+function reachedAttributes(m: CalculationModel, step: CalculationStep, types: readonly AttributeType[]) {
   const [first, ...others] = stepEnds(m, step).map((id) => typeOf(m, id)?.attributes ?? []);
-  return (first ?? []).filter((a) => FITTING[fn].includes(a.type) && others.every((list) => list.some((x) => x.id === a.id)));
+  return (first ?? []).filter((a) => types.includes(a.type) && others.every((list) => list.some((x) => x.id === a.id)));
 }
+
+/** The attributes of the objects reached that a function can use. */
+export const calculationAttributes = (m: CalculationModel, step: CalculationStep, fn: CalculationFunction) => reachedAttributes(m, step, FITTING[fn]);
+
+/** The attributes of the objects reached that can limit which of them count (1.32): those with a list of options to choose from. */
+export const calculationWhereAttributes = (m: CalculationModel, step: CalculationStep) => reachedAttributes(m, step, ['single_select', 'multi_select']);
 
 /** The statuses the objects reached can have, including those only a subtype has. */
 export function calculationStatuses(m: CalculationModel, step: CalculationStep): { id: string; name: string }[] {
@@ -127,8 +142,18 @@ export function calculationIssues(m: CalculationModel, ownerTypeId: string, c: C
   }
   const statuses = calculationStatuses(m, step);
   if (c.statusIds.some((id) => !statuses.some((s) => s.id === id))) return issue('A status is not one the objects it reaches can have');
+  if (c.where) {
+    const { attributeId, values } = c.where;
+    const by = calculationWhereAttributes(m, step).find((a) => a.id === attributeId);
+    if (!by) return issue(`The attribute that limits which objects count must be a single or multi select attribute of ${stepEnds(m, step).map((id) => typeOf(m, id)?.name).join(' and ')}`);
+    const gone = values.find((v) => !by.options.includes(v));
+    if (gone !== undefined) return issue(`${by.name} has no option "${gone}"`);
+  }
   return [];
 }
+
+/** A calculation as stored, which one saved before conditions existed (1.32) has none of. */
+export const storedCalculation = (c: Omit<Calculation, 'where'> & Partial<Pick<Calculation, 'where'>> | null): Calculation | null => (c ? { ...c, where: c.where ?? null } : null);
 
 /** What a result is: a number, with the unit of what it was worked out from, or a date. A count has no unit. */
 export function calculationResult(m: { root?: { attributes: readonly AttributeDef[] } | undefined; objectTypes: readonly { attributes: readonly AttributeDef[] }[] }, c: Calculation): { type: 'number' | 'date'; unit: string | null } {
@@ -157,19 +182,30 @@ export function calculationFromDocument(m: CalculationModel, d: CalculationDocum
   const statuses = calculationStatuses(m, at);
   const missing = d.statuses.find((n) => !statuses.some((s) => same(s.name, n)));
   if (missing) return { problem: `${stepEnds(m, at).map(nameOf).join(' and ')} has no status "${missing}"` };
-  return { calculation: { path: [at], function: d.function, attributeId, statusIds: statuses.filter((s) => d.statuses.some((n) => same(n, s.name))).map((s) => s.id) } };
+  let where: Calculation['where'] = null;
+  if (d.where) {
+    const { attribute, values } = d.where;
+    const by = stepEnds(m, at).flatMap((id) => typeOf(m, id)?.attributes ?? []).find((a) => same(a.name, attribute));
+    if (!by) return { problem: `${stepEnds(m, at).map(nameOf).join(' and ')} has no attribute "${attribute}"` };
+    // As the metamodel spells them. One it lacks is kept, for calculationIssues to refuse.
+    where = { attributeId: by.id, values: [...new Set(values.map((v) => (by.options.includes(v) ? v : by.options.find((o) => same(o, v)) ?? v)))] };
+  }
+  return { calculation: { path: [at], function: d.function, attributeId, statusIds: statuses.filter((s) => d.statuses.some((n) => same(n, s.name))).map((s) => s.id), where } };
 }
 
 export function calculationToDocument(m: CalculationModel, c: Calculation): CalculationDocument {
   const step = c.path[0]!;
   const r = m.relationshipTypes.find((x) => x.id === step.relationshipTypeId)!;
-  const attribute = c.attributeId ? stepEnds(m, step).flatMap((id) => typeOf(m, id)?.attributes ?? []).find((a) => a.id === c.attributeId)?.name : undefined;
+  const nameOf = (id: string) => stepEnds(m, step).flatMap((end) => typeOf(m, end)?.attributes ?? []).find((a) => a.id === id)?.name;
+  const attribute = c.attributeId ? nameOf(c.attributeId) : undefined;
+  const by = c.where ? nameOf(c.where.attributeId) : undefined;
   const statuses = calculationStatuses(m, step).filter((s) => c.statusIds.includes(s.id)).map((s) => s.name);
   return {
     path: [{ relationship: r.name, source: typeOf(m, r.sourceTypeId)!.name, target: typeOf(m, r.targetTypeId)!.name, direction: step.direction }],
     function: c.function,
     ...(attribute ? { attribute } : {}),
     statuses: [...new Set(statuses)],
+    ...(c.where && by ? { where: { attribute: by, values: c.where.values } } : {}),
   };
 }
 
@@ -178,6 +214,7 @@ export function sameCalculation(a: CalculationDocument | undefined, b: Calculati
   const key = (c: CalculationDocument | undefined) => (c ? JSON.stringify([
     c.path.map((s) => [s.relationship, s.source, s.target, s.direction].map((x) => x.trim().toLowerCase())),
     c.function, (c.attribute ?? '').trim().toLowerCase(), [...new Set(c.statuses.map((s) => s.trim().toLowerCase()))].sort(),
+    c.where ? [c.where.attribute.trim().toLowerCase(), [...new Set(c.where.values.map((v) => v.trim().toLowerCase()))].sort()] : null,
   ]) : null);
   return key(a) === key(b);
 }

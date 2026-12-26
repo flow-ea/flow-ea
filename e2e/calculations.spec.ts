@@ -14,15 +14,45 @@ test.beforeAll(async () => {
   await s.admin.post(`${s.M}/object-types/${ids.benefit}/statuses`, { name: 'Planned' });
   const delivers = (await s.admin.post(`${s.M}/relationship-types`, { name: 'delivers', inverseName: 'is delivered by', sourceTypeId: ids.initiative, targetTypeId: ids.benefit, containment: false })).id;
   await s.admin.post(`${s.M}/object-types/${ids.benefit}/attributes`, { name: 'Value', type: 'number' });
+  await s.admin.post(`${s.M}/object-types/${ids.benefit}/attributes`, { name: 'Kind', type: 'single_select', options: ['Direct', 'Indirect'] });
   const object = async (objectTypeId: string, name: string, attributes = {}) => (await s.architect.post(`${s.W}/objects`, { objectTypeId, name, attributes })).id as string;
   ids.crm = await object(ids.initiative, 'CRM replacement');
   const cloud = await object(ids.initiative, 'Cloud migration');
-  const shared = await object(ids.benefit, 'Lower costs', { value: 1000 });
+  const shared = await object(ids.benefit, 'Lower costs', { value: 1000, kind: 'Direct' });
   const blank = await object(ids.benefit, 'Fewer outages');
   const relate = (sourceId: string, targetId: string) => s.architect.post(`${s.W}/relationships`, { relationshipTypeId: delivers, sourceId, targetId, attributes: {} });
   await relate(ids.crm, shared);
   await relate(ids.crm, blank);
   await relate(cloud, shared);
+});
+
+test('1.32: a total can count only the objects with a chosen value', async ({ browser }) => {
+  const admin = await signIn(browser, 'admin', s);
+  await admin.goto(`${WEB}/settings/metamodel#${ids.initiative}`);
+  await admin.getByRole('button', { name: 'Add attribute' }).click();
+  await admin.getByLabel('Attribute name').fill('Direct value');
+  await admin.getByRole('combobox', { name: 'Type', exact: true }).selectOption({ label: 'Calculated' });
+  await admin.getByRole('combobox', { name: 'Follow' }).selectOption({ label: 'delivers Benefit' });
+  await admin.getByRole('combobox', { name: 'Of attribute' }).selectOption({ label: 'Value' });
+  await admin.getByRole('combobox', { name: 'Only where' }).selectOption({ label: 'Kind' });
+  await admin.getByRole('button', { name: 'Add attribute' }).click();
+  await expect(admin.getByText('Tick at least one value to count, or choose any value')).toBeVisible();
+  await admin.getByRole('group', { name: 'Kind is one of' }).getByRole('checkbox', { name: 'Direct', exact: true }).check();
+  await admin.getByRole('button', { name: 'Add attribute' }).click();
+  await expect(admin.getByRole('cell', { name: 'Calculated: Sum of Value · delivers Benefit · Kind: Direct' })).toBeVisible();
+  // Edited, it opens with what was chosen.
+  await admin.getByRole('row', { name: /^Direct value/ }).getByRole('button', { name: 'Edit' }).click();
+  await expect(admin.getByRole('group', { name: 'Kind is one of' }).getByRole('checkbox', { name: 'Direct', exact: true })).toBeChecked();
+
+  await admin.goto(`${WEB}/objects/${ids.crm}`);
+  const result = admin.getByRole('row', { name: /^Direct value/ });
+  await expect(result).toContainText('1,000');
+  await expect(result).not.toContainText('have no value');
+  await result.getByRole('button', { name: 'What is behind Direct value' }).click();
+  const behind = admin.getByRole('region', { name: 'What is behind Direct value' });
+  await expect(behind.getByRole('link', { name: 'Lower costs' })).toBeVisible();
+  await expect(behind.getByRole('link', { name: 'Fewer outages' })).toHaveCount(0);
+  await admin.context().close();
 });
 
 test('1.27, 1.28, 2.20: an Administrator defines a total, and an architect sees it, what is behind it, and fills a gap', async ({ browser }) => {

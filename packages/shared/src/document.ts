@@ -193,7 +193,7 @@ function calculationModel(doc: CalculationSource): CalculationModel {
     ] : [],
   }));
   const ownAttributes = (id: string) => (id === root?.name ? root.attributes : doc.objectTypes.find((t) => t.name === id)?.attributes ?? [])
-    .map((a) => ({ id: attributeId(id, a.name), name: a.name, type: a.type }));
+    .map((a) => ({ id: attributeId(id, a.name), name: a.name, type: a.type, options: a.options }));
   const ownStatuses = (id: string) => (id === root?.name ? root.statuses : doc.objectTypes.find((t) => t.name === id)?.statuses ?? [])
     .map((s) => ({ id: JSON.stringify([id, s.name.toLowerCase()]), name: s.name }));
   return {

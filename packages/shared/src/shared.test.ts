@@ -708,11 +708,11 @@ describe('calculated attributes (1.28)', () => {
     const ids = (fn: 'count' | 'sum' | 'highest') => calculationAttributes(m, delivers, fn).map((a) => a.id);
     expect([ids('count'), ids('sum'), ids('highest')]).toEqual([[], ['value'], ['value', 'due']]);
     expect(calculationStatuses(m, delivers)).toEqual([{ id: 'live', name: 'Live' }]);
-    expect(calculationIssues(m, 'Initiative', { path: [delivers], function: 'sum', attributeId: 'value', statusIds: ['live'] })).toEqual([]);
-    expect(calculationIssues(m, 'Initiative', { path: [delivers], function: 'sum', attributeId: 'due', statusIds: [] })).toHaveLength(1);
+    expect(calculationIssues(m, 'Initiative', { path: [delivers], function: 'sum', attributeId: 'value', statusIds: ['live'], where: null })).toEqual([]);
+    expect(calculationIssues(m, 'Initiative', { path: [delivers], function: 'sum', attributeId: 'due', statusIds: [], where: null })).toHaveLength(1);
   });
   it('1.28: refuses a value for one, leaves it out of what is entered, and accepts a form that sends none', () => {
-    const total = def({ key: 'total', name: 'Total', type: 'calculated', calculation: { path: [delivers], function: 'sum', attributeId: 'value', statusIds: [] } });
+    const total = def({ key: 'total', name: 'Total', type: 'calculated', calculation: { path: [delivers], function: 'sum', attributeId: 'value', statusIds: [], where: null } });
     expect(validateAttributes([total], { total: 5 }).errors).toHaveLength(1);
     expect(validateAttributes([total], { total: null })).toMatchObject({ errors: [], values: {} });
     expect(storedAttributes([amount, total])).toEqual([amount]);
